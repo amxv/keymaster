@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -22,7 +23,7 @@ import (
 )
 
 // This adapter exists only in tests: real Lua is executed by ephemeral loopback
-// Redis behind a REST bridge. Production always uses dispatch.Redis.Command.
+// Redis behind a REST bridge. Production always uses redisrest.Client.Command.
 type redisRESTFixture struct {
 	endpoint             string
 	client               *http.Client
@@ -625,5 +626,54 @@ func TestRedisOAuthSingleFamilyPerGrantAndRotationBound(t *testing.T) {
 	}
 	if _, e := a.GetGrant(ctx, g.ID); e != ErrNotFound {
 		t.Fatal("rotation bound did not revoke", e)
+	}
+}
+
+func TestRedisRegisteredClientsAndRefreshLookup(t *testing.T) {
+	store, _, _ := oauthRedisFixture(t)
+	ctx := context.Background()
+	now := time.Now()
+	c := Client{ID: dynamicClientPrefix + "one", Name: "Gemini", RedirectURIs: []string{"https://oauth-redirect.googleusercontent.com/r/x"}, SecretHash: browserHash("secret")}
+	if err := store.CreateClient(ctx, c, now, now.Add(DynamicClientTTL)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.GetClient(ctx, c.ID)
+	if err != nil || got.Name != "Gemini" || got.SecretHash != c.SecretHash || !got.Dynamic || len(got.RedirectURIs) != 1 {
+		t.Fatal("registered client not round-tripped", got, err)
+	}
+	if err := store.CreateClient(ctx, c, now, now.Add(DynamicClientTTL)); !errors.Is(err, ErrConflict) {
+		t.Fatal("duplicate registration accepted", err)
+	}
+	if _, err := store.GetClient(ctx, dynamicClientPrefix+"missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatal("missing client", err)
+	}
+	for i := 1; i < maxDynamicClients; i++ {
+		extra := c
+		extra.ID = dynamicClientPrefix + "extra" + string(rune('a'+i%26)) + string(rune('a'+i/26))
+		if err := store.CreateClient(ctx, extra, now, now.Add(DynamicClientTTL)); err != nil {
+			t.Fatal("client cap reached early", i, err)
+		}
+	}
+	over := c
+	over.ID = dynamicClientPrefix + "over"
+	if err := store.CreateClient(ctx, over, now, now.Add(DynamicClientTTL)); !errors.Is(err, ErrConflict) {
+		t.Fatal("client cap not enforced", err)
+	}
+	g := fixtureGrant(store)
+	if err := store.CreateGrant(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateRefresh(ctx, "refresh-one", fixtureRefresh(g)); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := store.GetRefresh(ctx, "refresh-one")
+	if err != nil || ref.GrantID != g.ID {
+		t.Fatal("active refresh lookup failed", ref, err)
+	}
+	if _, err := store.RotateRefresh(ctx, "refresh-one", "refresh-two", g.ClientID, g.Resource, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.GetRefresh(ctx, "refresh-one"); !errors.Is(err, ErrNotFound) {
+		t.Fatal("spent refresh token still reported active", err)
 	}
 }
