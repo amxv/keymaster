@@ -213,3 +213,23 @@ func TestConfigFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestTestIssuerTokensVerifyOnlyForTheirResource(t *testing.T) {
+	ti, err := NewTestIssuer(testResource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := ti.Verifier()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Verify(context.Background(), ti.Token(nil)); err != nil {
+		t.Fatal("test token rejected", err)
+	}
+	if _, err := v.Verify(context.Background(), ti.Token(map[string]any{"aud": "https://other.example.com/mcp"})); err == nil {
+		t.Fatal("override ignored")
+	}
+	if _, err := v.Verify(context.Background(), ti.Token(nil, "other")); err != ErrInsufficientScope {
+		t.Fatal("scope not applied", err)
+	}
+}
