@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "go",
+  "git": {
+    "deploymentEnabled": false
+  },
+  "buildCommand": "go build -buildvcs=false -o server ."
+}

@@ -1,0 +1,6 @@
+docs
+js
+cmd
+scripts
+**/*_test.go
+internal/authserver/testdata

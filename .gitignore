@@ -1,0 +1,11 @@
+.vercel
+.env*
+!.env.example
+/keymaster
+/server
+tmp/
+node_modules/
+*.pem
+bootstrap-token*.txt
+dist/
+.astro/

@@ -1,0 +1,156 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      redeploy_api:
+        description: Explicitly redeploy the API after passing Go CI
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ steps.filter.outputs.go }}
+      js: ${{ steps.filter.outputs.js }}
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        id: filter
+        with:
+          filters: |
+            go:
+              - '*.go'
+              - 'internal/**'
+              - 'resource/**'
+              - 'cmd/**'
+              - 'go.mod'
+              - 'go.sum'
+              - 'vercel.json'
+              - '.vercelignore'
+              - '.github/workflows/ci.yml'
+            js:
+              - 'js/**'
+              - '.github/workflows/ci.yml'
+            api:
+              - '*.go'
+              - 'internal/**'
+              - 'go.mod'
+              - 'go.sum'
+              - 'vercel.json'
+              - '.vercelignore'
+  go:
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+    env:
+      KEYMASTER_TEST_REDIS_ADDR: 127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: go mod tidy && git diff --exit-code -- go.mod go.sum
+      - run: |
+          gofmt -l .
+          test -z "$(gofmt -l .)"
+      - run: go test -race -cover ./...
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+  js:
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.js == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - working-directory: js
+        run: bun test
+  deploy-api:
+    name: Deploy API
+    needs: [changes, go]
+    if: >-
+      github.repository == 'amxv/keymaster' &&
+      github.ref == 'refs/heads/main' &&
+      needs.go.result == 'success' &&
+      ((github.event_name == 'push' && needs.changes.outputs.api == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.redeploy_api))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: keymaster-api-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Skip only if newer API inputs supersede this commit
+        id: current
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo 'This source revision is no longer on main. Skipping deployment.'
+            exit 0
+          fi
+          set +e
+          git diff --quiet "$GITHUB_SHA" origin/main -- ':(top,glob)*.go' internal go.mod go.sum vercel.json .vercelignore
+          result=$?
+          set -e
+          if [[ "$result" -eq 0 ]]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$result" -eq 1 ]]; then
+            echo 'Newer API sources are on main. Leaving deployment to their workflow.'
+          else
+            exit "$result"
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          node-version: '22'
+      # Install from a committed integrity-checked lockfile without lifecycle
+      # scripts, before making the deployment credential available.
+      - name: Install pinned Vercel CLI
+        if: steps.current.outputs.deploy == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/keymaster-vercel"
+          cp .github/ci-tools/package.json .github/ci-tools/package-lock.json "$RUNNER_TEMP/keymaster-vercel/"
+          cd "$RUNNER_TEMP/keymaster-vercel"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Deploy tested Go source to API project
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$VERCEL_TOKEN" && test -n "$VERCEL_ORG_ID" && test -n "$VERCEL_PROJECT_ID"
+          mkdir -p .vercel
+          printf '{"orgId":"%s","projectId":"%s"}\n' "$VERCEL_ORG_ID" "$VERCEL_PROJECT_ID" > .vercel/project.json
+          cli="$RUNNER_TEMP/keymaster-vercel/node_modules/.bin/vercel"
+          "$cli" deploy --prod --yes --non-interactive --meta "keymasterCommit=$GITHUB_SHA" --token="$VERCEL_TOKEN"

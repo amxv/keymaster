@@ -1,0 +1,68 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "zuedocs/layouts/BaseLayout.astro";
+import { primaryNav, siteConfig } from "../data/docs";
+
+const docs = (await getCollection("docs")).sort((a, b) => a.data.order - b.data.order);
+const capabilities = [
+  { title: "No keys in URLs", body: "Assistants connect to plain server URLs and sign in through keymaster with your passkey." },
+  { title: "Works with the big clients", body: "Pinned metadata documents for ChatGPT, Claude, Claude Code and Codex; narrow registration for Gemini, Muse and Grok." },
+  { title: "Tokens bound to one server", body: "Each one-hour token names a single MCP server as its audience and is verified offline." },
+  { title: "Small on each server", body: "Three non-secret settings and one handler wrap. No database or secret on the MCP server." }
+];
+---
+
+<BaseLayout title={`${siteConfig.name} | ${siteConfig.strapline}`} description={siteConfig.description} siteConfig={siteConfig} primaryNav={primaryNav}>
+  <section class="hero shell">
+    <div class="hero__copy">
+      <p class="section-label">OAuth 2.1 · MCP · Passkeys</p>
+      <h1>One sign-in for every MCP server you run.</h1>
+      <p class="hero__lede">
+        keymaster replaces secret keys in MCP URLs with the OAuth flow ChatGPT and Claude already speak.
+        You approve each assistant once, with a passkey, for each server.
+      </p>
+      <div class="hero__actions">
+        <a class="button button--solid" href="/docs/setup">Deploy keymaster</a>
+        <a class="button button--ghost" href="/docs/protect-a-server">Protect a server</a>
+      </div>
+    </div>
+    <aside class="hero__panel">
+      <p class="hero__panel-label">On each MCP server</p>
+      <ul class="hero__signal-list">
+        <li><strong>KEYMASTER_ISSUER</strong> — where tokens come from.</li>
+        <li><strong>MCP_RESOURCE_URL</strong> — this server's exact URL.</li>
+        <li><strong>KEYMASTER_OWNER_SUBJECT</strong> — the only accepted owner.</li>
+      </ul>
+      <div class="hero__terminal">
+        <span>keymaster doctor https://mcp.example.com/mcp</span>
+      </div>
+    </aside>
+  </section>
+  <section class="shell section-grid">
+    <div class="section-heading">
+      <p class="section-label">What it does</p>
+      <h2>Sign-in lives in one place.</h2>
+      <p>Passkeys, consent, client identities and signing keys are maintained once. Servers only check tokens.</p>
+    </div>
+    <div class="proof-grid">
+      {capabilities.map((item) => (
+        <article class="proof-card"><h3>{item.title}</h3><p>{item.body}</p></article>
+      ))}
+    </div>
+  </section>
+  <section class="shell docs-teaser">
+    <div class="section-heading">
+      <p class="section-label">Guides</p>
+      <h2>From deployment to connected assistants.</h2>
+    </div>
+    <div class="docs-teaser__grid">
+      {docs.map((entry) => (
+        <a class="docs-teaser__card" href={`/docs/${entry.id}`}>
+          <span>{entry.data.category}</span>
+          <h3>{entry.data.title}</h3>
+          <p>{entry.data.summary ?? entry.data.description}</p>
+        </a>
+      ))}
+    </div>
+  </section>
+</BaseLayout>
