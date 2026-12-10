@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<meta name="csrf-token" content="{{.CSRF}}">
+<title>{{.Title}} · keymaster</title>
+<link rel="icon" href="/oauth/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/oauth/assets/app.css">
+<script src="/oauth/assets/app.js" defer></script>
+</head>
+<body>
+<div class="page">
+  <header class="header">
+    <a class="brand" href="/oauth/grants" aria-label="keymaster home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor"/><circle class="cut" cx="12.5" cy="16" r="4.6"/><path class="cut" d="M17 16h9m-3 0v3.6m-3-3.6v2.6"/></svg><span>keymaster</span></a>
+    {{if .Authenticated}}
+    <nav class="nav" aria-label="Account">
+      {{if ne .Page "grants"}}<a href="/oauth/grants">Connections</a>{{end}}
+      <form action="/oauth/logout" method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><button class="nav-button">Sign out</button></form>
+    </nav>
+    {{end}}
+  </header>
+
+  <main class="main main-{{.Page}}">
+    <div class="column">
+{{if eq .Page "login"}}
+      <p class="eyebrow">{{if .Bootstrap}}First-time setup{{else}}Owner sign-in{{end}}</p>
+      <h1>{{if .Bootstrap}}Enroll your passkey.{{else}}Sign in.{{end}}</h1>
+      {{if .Request.ClientName}}
+      <p class="lede"><strong>{{.Request.ClientName}}</strong> wants to connect to <strong>{{.Request.ResourceName}}</strong>. {{if .Bootstrap}}Set up your passkey first, then approve it.{{else}}Sign in to review the request.{{end}}</p>
+      {{else}}
+      <p class="lede">{{if .Bootstrap}}Paste the one-time enrollment token from the keymaster CLI, then create the passkey that guards every connection.{{else}}Use your passkey to approve assistants and manage access to your MCP servers.{{end}}</p>
+      {{end}}
+      {{if .Bootstrap}}
+      <label class="field">One-time enrollment token
+        <input id="bootstrap" class="input" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token">
+      </label>
+      <button type="button" class="button" data-passkey="register">Enroll owner passkey</button>
+      {{else}}
+      <button type="button" class="button" data-passkey="login">Sign in with a passkey</button>
+      {{end}}
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <p class="note">Only the owner of this keymaster can sign in.</p>
+{{end}}
+
+{{if eq .Page "consent"}}
+      <p class="eyebrow">Connection request</p>
+      <h1>Allow {{.Request.ClientName}} to use {{.Request.ResourceName}}?</h1>
+      <p class="lede">{{.Request.ClientName}} will be able to call {{.Request.ResourceName}} for you. Access renews for up to 30 days and you can revoke it at any time.</p>
+      <dl class="facts">
+        <div><dt>Application</dt><dd>{{.Request.ClientName}}<span class="mono">{{.Request.ClientID}}</span></dd></div>
+        <div><dt>Server</dt><dd>{{.Request.ResourceName}}<span class="mono">{{.Request.Resource}}</span></dd></div>
+        <div><dt>Returns to</dt><dd><span class="mono">{{.Request.RedirectURI}}{{if loopback .Request.RedirectURI}} (an app on this device){{end}}</span></dd></div>
+      </dl>
+      <form action="/oauth/consent" method="post">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="request" value="{{.RequestID}}">
+        <fieldset class="scopes">
+          <legend>Permissions</legend>
+          {{range .Request.Scopes}}
+          <label class="scope"><input type="checkbox" name="scope" value="{{.}}" checked><span><span class="mono">{{.}}</span><span class="scope-copy">{{if eq . "mcp"}}Call every tool this server exposes.{{else}}A permission defined by this server.{{end}}</span></span></label>
+          {{end}}
+        </fieldset>
+        <div class="actions">
+          <button class="button" name="decision" value="approve">Approve selected permissions</button>
+          <button class="button button-quiet" name="decision" value="deny">Deny</button>
+        </div>
+      </form>
+      <p class="note">A revoked connection stops working within an hour.</p>
+{{end}}
+
+{{if eq .Page "grants"}}
+      <p class="eyebrow">Owner</p>
+      <h1>Connections.</h1>
+      <p class="lede">Assistants you have approved, by server. Revoking one stops its refresh at once; a token it already holds expires within an hour.</p>
+      {{range .Servers}}
+      <section class="group">
+        <header class="group-head"><h2>{{.Name}}</h2><span class="mono">{{.URL}}</span></header>
+        {{range .Grants}}
+        <div class="row">
+          <div class="row-main">
+            <strong>{{.ClientName}}</strong>
+            <span class="mono">{{.ClientID}}</span>
+            <span class="meta">Permissions: {{join .Scopes ", "}} · since {{date .CreatedUnix}}</span>
+          </div>
+          <form action="/oauth/grants" method="post"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="grant" value="{{.ID}}"><button class="text-button danger">Revoke this access</button></form>
+        </div>
+        {{else}}
+        <p class="empty">No connected clients.</p>
+        {{end}}
+      </section>
+      {{end}}
+      <section class="group">
+        <header class="group-head"><h2>Passkeys</h2><span class="count">{{.Credentials}} enrolled</span></header>
+        {{if lt .Credentials 2}}<p class="callout">You have one passkey. Add a second on another device so losing one does not lock you out.</p>{{end}}
+        <p class="meta">Adding a passkey needs a sign-in within the last five minutes.</p>
+        <div class="actions">
+          <button type="button" class="button button-quiet" data-passkey="register">Add another passkey</button>
+          <a class="text-button" href="/oauth/login">Sign in again</a>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+      </section>
+{{end}}
+    </div>
+  </main>
+
+  <footer class="footer">keymaster · one sign-in for your MCP servers</footer>
+</div>
+</body>
+</html>

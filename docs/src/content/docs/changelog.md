@@ -13,4 +13,5 @@ summary: What changed in each version.
 - One-hour ES256 access tokens verified offline by resource servers.
 - Narrow dynamic client registration for Gemini, Muse and other clients, with an allowlist of callback hosts.
 - RFC 7009 revocation endpoint.
+- Sign-in, consent and connections pages in the agentbox design system, with bundled fonts and system light and dark modes. Connections are grouped by server, and the sign-in page names the assistant and server waiting for approval.
 - `resource` Go package and `js/keymaster-resource.ts` for resource servers, and the `keymaster` CLI with `keygen`, `bootstrap-token` and `doctor`.

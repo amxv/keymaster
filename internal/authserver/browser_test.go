@@ -762,12 +762,16 @@ func TestExportOAuthVisualFixtures(t *testing.T) {
 	if dir == "" {
 		t.Skip("set KEYMASTER_OAUTH_VISUAL_FIXTURES to export synthetic HTML/CSS for visual QA")
 	}
-	assets := filepath.Join(dir, "oauth", "assets")
-	if err := os.MkdirAll(assets, 0700); err != nil {
-		t.Fatal(err)
-	}
-	for name, content := range map[string]string{"app.css": browserCSS, "app.js": browserJS} {
-		if err := os.WriteFile(filepath.Join(assets, name), []byte(content), 0600); err != nil {
+	for _, name := range []string{"app.css", "app.js", "icon.svg", "fonts/host-grotesk.woff2", "fonts/hedvig-letters-serif.woff2", "fonts/fragment-mono.woff2"} {
+		data, err := browserAssets.ReadFile("assets/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(dir, "oauth", "assets", filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, data, 0600); err != nil {
 			t.Fatal(err)
 		}
 	}

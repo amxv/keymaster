@@ -32,7 +32,7 @@ async function main() {
   await page.getByLabel('One-time enrollment token').fill(process.env.BROWSER_BOOTSTRAP);
   await page.getByRole('button',{name:'Enroll owner passkey'}).click();
   await page.waitForURL(issuer + '/oauth/consent?request=*');
-  assert.match(await page.locator('main').innerText(), /test@example.com/);
+  assert.match(await page.locator('main').innerText(), /Example MCP/);
   await page.locator('input[value="mail.write"]').uncheck();
   await page.locator('input[value="mail.send"]').uncheck();
   await page.getByRole('button',{name:'Approve selected permissions'}).click();
@@ -59,7 +59,7 @@ async function main() {
   await cdp.send('WebAuthn.removeVirtualAuthenticator',{authenticatorId:first.authenticatorId});
   await cdp.send('WebAuthn.addVirtualAuthenticator',{options});
   await page.getByRole('button',{name:'Add another passkey'}).click();
-  await page.waitForFunction(() => document.body.innerText.includes('2 enrolled.'));
+  await page.waitForFunction(() => document.body.innerText.includes('2 enrolled'));
   await page.getByRole('button',{name:'Revoke this access'}).click();
   await page.waitForFunction(() => document.body.innerText.includes('No connected clients.'));
   assert.deepEqual(errors,[], 'Browser console/CSP errors');
