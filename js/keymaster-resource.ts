@@ -209,8 +209,10 @@ export class KeymasterVerifier {
         if (k.kty !== "EC" || k.crv !== "P-256" || (k.use && k.use !== "sig") || (k.alg && k.alg !== "ES256") || !k.kid || "d" in k) continue;
         next.set(k.kid, await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: k.x, y: k.y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]));
       }
-    } catch {
-      // Keys are never kept after an unsuccessful refresh.
+    } catch (error) {
+      // Keys are never kept after an unsuccessful refresh. Log why, without the
+      // token or response body, so a failing deployment is diagnosable.
+      console.warn("keymaster: JWKS refresh failed:", error instanceof Error ? `${error.name}: ${error.message}` : String(error));
     }
     this.keys = next;
     this.keysExpire = this.now() + KEY_CACHE_MS;
