@@ -201,7 +201,7 @@ export class KeymasterVerifier {
       let set = this.config.jwks;
       if (!set) {
         const res = await (this.config.fetch ?? fetch)(this.config.issuer + "/oauth/jwks.json", { headers: { Accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(5000) });
-        if (res.status !== 200) throw new Error("JWKS unavailable");
+        if (res.status !== 200) throw new Error(`JWKS unavailable: HTTP ${res.status} ${res.headers.get("server") ?? ""} ${res.headers.get("cf-ray") ? "(cf-ray)" : ""}`.trim());
         set = (await res.json()) as { keys: JsonWebKey[] };
       }
       for (const jwk of set.keys ?? []) {
