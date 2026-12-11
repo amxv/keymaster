@@ -41,7 +41,7 @@ export interface Principal {
 
 type Result = { ok: true; principal: Principal } | { ok: false; status: 401 | 403; error: string };
 
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 function b64url(value: string): Uint8Array {
   if (!/^[A-Za-z0-9_-]*$/.test(value)) throw new Error("invalid base64url");
