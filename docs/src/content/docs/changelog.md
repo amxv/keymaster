@@ -6,7 +6,10 @@ category: Reference
 summary: What changed in each version.
 ---
 
-## 0.1.0 (Unreleased)
+## 0.1.0 (2026-12-11)
+
+Published as [v0.1.0](https://github.com/amxv/keymaster/releases/tag/v0.1.0) ([`5aa0286`](https://github.com/amxv/keymaster/commit/5aa0286)): the API, `go install github.com/amxv/keymaster/cmd/keymaster@v0.1.0`, the Go module `github.com/amxv/keymaster/resource`, and the npm package [`@amxv/keymaster@0.1.0`](https://www.npmjs.com/package/@amxv/keymaster). Setup: [Deploy keymaster](/docs/setup), [Protect a server](/docs/protect-a-server).
+
 
 - Single-owner OAuth 2.1 authorization server extracted from Angelos's first-party OAuth: passkey sign-in, pinned client ID metadata documents for ChatGPT, Claude, Claude Code and Codex, loopback callbacks on any port, refresh rotation with a 60-second reuse grace, per-session and per-grant rate limits.
 - Multiple protected resources from `KEYMASTER_RESOURCES_JSON`; tokens carry exactly one resource as audience.
