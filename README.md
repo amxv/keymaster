@@ -1,44 +1,35 @@
 # keymaster
 
-One sign-in for all your MCP servers.
+Self-hosted, passkey-powered OAuth for personal MCP infrastructure. Connect AI assistants without putting API keys in URLs.
 
-keymaster is a single-owner OAuth 2.1 authorization server for the MCP servers you run yourself. Assistants connect to plain server URLs, with no keys in them, and sign in through keymaster with your passkey. Each MCP server only verifies short-lived tokens issued for its own URL.
+keymaster is a single-owner OAuth 2.1 authorization server. Your MCP servers keep plain URLs. ChatGPT, Claude, Codex, Gemini and other assistants sign in through keymaster with your passkey, and each server only checks short-lived tokens issued for its own URL.
 
-- Pinned client ID metadata documents for ChatGPT, Claude (web, Desktop, mobile), Claude Code and Codex.
-- Narrow dynamic client registration for Gemini, Meta Muse and other clients, limited to allowlisted callback hosts.
-- Passkey sign-in, per-assistant per-server consent, and a page to revoke any connection.
-- One-hour ES256 access tokens bound to one server; refresh tokens that rotate with a 60-second reuse grace.
-- Resource-server verifiers for Go (`resource/`) and Cloudflare Workers (`js/keymaster-resource.ts`), plus `keymaster doctor` to check a deployed server.
+**Docs:** [keymaster.ashray.xyz](https://keymaster.ashray.xyz)
 
-Documentation: [docs/](docs/src/content/docs/), deployed at https://keymaster.ashray.xyz.
+## How it works
 
-## Layout
+1. An assistant calls your MCP server, which answers `401` and points at keymaster (RFC 9728).
+2. You sign in with a passkey and approve that assistant for that server.
+3. keymaster issues a one-hour ES256 token whose audience is that one server.
+4. The server verifies it offline against keymaster's public keys. No database, no shared secret.
 
-| Path | Contents |
-| --- | --- |
-| `main.go` | Authorization server entry point (Vercel, framework `go`) |
-| `internal/authserver` | OAuth endpoints, passkeys, consent, Redis state |
-| `internal/redisrest` | Hardened Upstash REST client |
-| `resource` | Go verifier for MCP servers (standard library only) |
-| `js` | Worker verifier for MCP servers |
-| `cmd/keymaster` | `keygen`, `bootstrap-token`, `doctor` |
-| `scripts/sync-resource.sh` | Copies the verifiers into a server repository |
-| `docs` | Astro + ZueDocs site |
+## Get started
 
-## Checks
+- [Deploy keymaster](https://keymaster.ashray.xyz/docs/setup) to your own Vercel project with Upstash Redis.
+- [Protect a server](https://keymaster.ashray.xyz/docs/protect-a-server) with the Go `resource` package or the Cloudflare Workers verifier in `js/`.
+- [Connect assistants](https://keymaster.ashray.xyz/docs/connect-assistants).
+- Read the [security model](https://keymaster.ashray.xyz/docs/security), including recovery.
+
+## Development
 
 ```bash
-go test -race ./...
+go test -race ./...    # KEYMASTER_TEST_REDIS_ADDR=127.0.0.1:6379 adds the Redis tests
 go vet ./...
 (cd js && bun test)
 (cd docs && bun run check && bun run build)
 ```
 
-Set `KEYMASTER_TEST_REDIS_ADDR=127.0.0.1:6379` to include the Redis integration tests.
-
-## Origin
-
-The authorization server is extracted from the first-party OAuth in [Angelos](https://github.com/amxv/angelos), including its production fixes for Claude.ai, Claude Code and Codex sign-in, refresh races, and rate-limit isolation.
+Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

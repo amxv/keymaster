@@ -36,7 +36,7 @@ mux.Handle("/.well-known/oauth-protected-resource/mcp", v.Handler(mcpHandler))
 
 `Handler` serves both metadata paths and protects everything else. `keymaster.PrincipalFromContext` returns the verified subject, client and scopes inside tool handlers.
 
-The package uses only the standard library. Because keymaster's repository is private, servers carry a copy: run `scripts/sync-resource.sh go /path/to/server/internal/keymaster` from the keymaster checkout. The copy names the keymaster revision it came from. Do not edit it by hand.
+Import it with `go get github.com/amxv/keymaster` and `import keymaster "github.com/amxv/keymaster/resource"`. The package uses only the standard library. To vendor it instead, run `scripts/sync-resource.sh go /path/to/server/internal/keymaster` from a keymaster checkout; the copy names the revision it came from and should never be edited by hand.
 
 On Vercel Go Functions, route the metadata paths to the same function:
 

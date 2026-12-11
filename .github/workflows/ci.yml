@@ -21,8 +21,7 @@ jobs:
       js: ${{ steps.filter.outputs.js }}
       api: ${{ steps.filter.outputs.api }}
     steps:
-      # The repository is private: paths-filter fetches the previous commit,
-      # which needs the read-only job token.
+      # paths-filter fetches the previous commit with the read-only job token.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
@@ -40,6 +39,7 @@ jobs:
               - '.github/workflows/ci.yml'
             js:
               - 'js/**'
+              - 'resource/testdata/**'
               - '.github/workflows/ci.yml'
             api:
               - '*.go'
@@ -88,11 +88,14 @@ jobs:
           bun-version: '1.4.0'
       - working-directory: js
         run: bun test
+  # Deploys only from repositories that opted in by setting the
+  # VERCEL_API_PROJECT_ID variable (docs: Deploy keymaster). Forks without it,
+  # and pull requests, never deploy.
   deploy-api:
     name: Deploy API
     needs: [changes, go]
     if: >-
-      github.repository == 'amxv/keymaster' &&
+      vars.VERCEL_API_PROJECT_ID != '' &&
       github.ref == 'refs/heads/main' &&
       needs.go.result == 'success' &&
       ((github.event_name == 'push' && needs.changes.outputs.api == 'true') ||

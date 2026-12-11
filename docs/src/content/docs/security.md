@@ -1,6 +1,6 @@
 ---
 title: Security model
-description: What keymaster protects, how revocation and key rotation work, and how to recover.
+description: What keymaster protects, how revocation and key rotation work, and how to recover from lost or compromised passkeys.
 order: 11
 category: Reference
 summary: Threat model, revocation, rotation, recovery.
@@ -32,7 +32,32 @@ For a compromised key, skip step 2: replace the key and deploy keymaster, then r
 
 ## Recovery
 
-If every passkey is lost, there is no reset endpoint. Take keymaster offline, remove the owner record from Redis deliberately, set a new `KEYMASTER_BOOTSTRAP_TOKEN_HASH`, and enroll again. Do not flush the whole database: grants and refresh state live there too.
+There is no reset endpoint. Recovery runs from your machine with `keymaster recover`, using the deployment's own Redis credentials. Pick the case that matches:
+
+| | Lost passkeys | Compromised |
+| --- | --- | --- |
+| When | Every passkey is gone, and nobody else has one | A passkey, a signed-in browser, a refresh token or the Redis credentials may be in someone else's hands |
+| Command | `keymaster recover --lost-passkeys` | `keymaster recover --compromised` |
+| Removes | Owner record, enrollment lock, browser sessions, pending sign-ins and consents | All of that, plus every grant, refresh token, authorization code and registered client |
+| Keeps | Grants and refresh tokens: assistants stay connected | Nothing but rate-limit counters: every assistant reconnects |
+
+Both commands only count what they would remove until you add `--yes`. They never touch another owner's keys or anything outside keymaster's prefix, and you can run them again if one stops partway.
+
+### Steps
+
+1. **Replace the enrollment token first.** Run `keymaster bootstrap-token --out bootstrap-token.txt`, set the printed `KEYMASTER_BOOTSTRAP_TOKEN_HASH` on the API project, and deploy. Until this is live, whoever holds the old token could enroll.
+2. **For a compromise, also rotate everything the attacker may hold.** Rotate the Upstash token if the Redis credentials leaked. Replace the signing key as described for a [compromised key](#signing-key-rotation): grants removed in step 3 stop refreshing at once, but access tokens already issued stay valid for up to an hour unless the key changes.
+3. **Reset.** Export the deployment's `KEYMASTER_REDIS_REST_URL`, `KEYMASTER_REDIS_REST_TOKEN` and `KEYMASTER_OWNER_SUBJECT`, then run the command for your case, first without and then with `--yes`:
+
+   ```bash
+   ./keymaster recover --lost-passkeys
+   ./keymaster recover --lost-passkeys --yes
+   ```
+
+4. **Enroll.** Open `/oauth/login`, paste the new token and create a passkey. Add a second passkey on another device, then delete `bootstrap-token.txt`.
+5. **Reconnect** (compromised only). Each assistant asks you to sign in again the next time it calls a server.
+
+Do not flush the Redis database instead: it may hold other data, and a partial manual deletion that leaves the `bootstrap-disabled` key behind keeps enrollment locked.
 
 ## Pinned clients
 

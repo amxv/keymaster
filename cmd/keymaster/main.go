@@ -1,6 +1,7 @@
 // Command keymaster holds the operator tools for a keymaster deployment:
-// generating the signing key and the one-time enrollment token, and checking
-// that an MCP server is correctly protected.
+// generating the signing key and the one-time enrollment token, recovering
+// from lost or compromised passkeys, and checking that an MCP server is
+// correctly protected.
 package main
 
 import (
@@ -28,6 +29,10 @@ Usage:
   keymaster bootstrap-token --out FILE   write a one-time owner enrollment token
                                          (mode 0600) and print the SHA-256 hash for
                                          KEYMASTER_BOOTSTRAP_TOKEN_HASH
+  keymaster recover --lost-passkeys|--compromised [--yes]
+                                         reset owner state in Redis so a new
+                                         bootstrap token can enroll a passkey;
+                                         counts only, until --yes
   keymaster doctor MCP_URL [--issuer URL]
                                          check that an MCP server challenges with
                                          keymaster discovery and that the issuer's
@@ -47,6 +52,8 @@ func main() {
 		err = keygen(os.Args[2:])
 	case "bootstrap-token":
 		err = bootstrapToken(os.Args[2:])
+	case "recover":
+		err = recoverOwner(os.Args[2:])
 	case "doctor":
 		err = doctor(os.Args[2:])
 	case "-h", "--help", "help":

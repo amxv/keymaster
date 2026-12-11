@@ -54,15 +54,6 @@ func New(c Config, store Store) (*Server, error) {
 
 func (s *Server) JWKS() []byte { return append([]byte(nil), s.keys.jwks...) }
 
-// Resources returns a copy of the configured protected resources.
-func (s *Server) Resources() []Resource {
-	out := make([]Resource, len(s.config.Resources))
-	for i, r := range s.config.Resources {
-		out[i] = Resource{URL: r.URL, Name: r.Name, Scopes: append([]string(nil), r.Scopes...)}
-	}
-	return out
-}
-
 // tokenAuthMethods lists public-client authentication first: Claude only uses a
 // client ID metadata document when "none" is advertised. The secret methods
 // exist only for confidential clients created by dynamic registration.

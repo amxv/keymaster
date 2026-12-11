@@ -47,14 +47,9 @@ func newHandler() http.Handler {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
+		// Public: report only status and version. The protected server list
+		// stays private to the owner's connections page.
 		status := map[string]any{"service": "keymaster", "version": Version, "configured": configured}
-		if configured {
-			resources := []string{}
-			for _, resource := range server.Resources() {
-				resources = append(resources, resource.URL)
-			}
-			status["resources"] = resources
-		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(status)
 	})

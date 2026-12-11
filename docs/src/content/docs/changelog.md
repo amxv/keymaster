@@ -15,3 +15,7 @@ summary: What changed in each version.
 - RFC 7009 revocation endpoint.
 - Sign-in, consent and connections pages in the agentbox design system, with bundled fonts and system light and dark modes. Connections are grouped by server, and the sign-in page names the assistant and server waiting for approval.
 - `resource` Go package and `js/keymaster-resource.ts` for resource servers, and the `keymaster` CLI with `keygen`, `bootstrap-token` and `doctor`.
+- `keymaster recover --lost-passkeys|--compromised` resets owner state so a new enrollment token works. The earlier manual procedure left the enrollment lock behind and could not re-enroll. See [Recovery](/docs/security#recovery).
+- `/healthz` no longer lists the protected resource URLs.
+- The Worker verifier matches the Go verifier: concurrent requests share a cold key fetch instead of failing, key sets are size- and count-limited and never partly applied, nested claims are accepted, and duplicate JSON members are refused at any depth. Both verifiers pass shared test vectors. Re-sync Worker copies with `scripts/sync-resource.sh ts`.
+- CI deploys the API from any repository that sets `VERCEL_API_PROJECT_ID`, so forks can deploy their own keymaster. See [Deploy keymaster](/docs/setup).

@@ -89,6 +89,21 @@ describe("KeymasterVerifier", () => {
     expect(fetches).toBe(2);
   });
 
+  test("concurrent requests share a cold key fetch instead of failing", async () => {
+    const s = await signer();
+    let fetches = 0;
+    const fetcher = (async () => {
+      fetches++;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return Response.json(s.jwks);
+    }) as unknown as typeof fetch;
+    const v = new KeymasterVerifier({ issuer, resource, ownerSubject: owner, fetch: fetcher });
+    const token = await s.token(header(), claims());
+    const results = await Promise.all(Array.from({ length: 5 }, () => v.verify(token)));
+    expect(results.map((r) => r.ok)).toEqual([true, true, true, true, true]);
+    expect(fetches).toBe(1);
+  });
+
   test("rejects unsafe configuration", () => {
     for (const c of [
       { issuer: issuer + "/", resource, ownerSubject: owner },

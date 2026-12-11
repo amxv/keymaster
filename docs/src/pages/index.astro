@@ -1,68 +1,351 @@
 ---
-import { getCollection } from "astro:content";
 import BaseLayout from "zuedocs/layouts/BaseLayout.astro";
 import { primaryNav, siteConfig } from "../data/docs";
 
-const docs = (await getCollection("docs")).sort((a, b) => a.data.order - b.data.order);
-const capabilities = [
-  { title: "No keys in URLs", body: "Assistants connect to plain server URLs and sign in through keymaster with your passkey." },
-  { title: "Works with the big clients", body: "Pinned metadata documents for ChatGPT, Claude, Claude Code and Codex; narrow registration for Gemini, Muse and Grok." },
-  { title: "Tokens bound to one server", body: "Each one-hour token names a single MCP server as its audience and is verified offline." },
-  { title: "Small on each server", body: "Three non-secret settings and one handler wrap. No database or secret on the MCP server." }
+const steps = [
+  { n: "01", title: "Your server asks for a token", body: "An assistant calls your plain MCP URL. The server answers 401 and points at keymaster.", detail: "401 · WWW-Authenticate" },
+  { n: "02", title: "You approve with a passkey", body: "keymaster shows which assistant wants which server. One touch, once per pair.", detail: "WebAuthn · PKCE" },
+  { n: "03", title: "A token for one server", body: "The assistant gets a one-hour token whose audience is that server and nothing else.", detail: "ES256 · aud = one URL" },
+  { n: "04", title: "Checked offline", body: "The server verifies the signature against keymaster's public keys. No database, no shared secret.", detail: "JWKS · cached" },
 ];
+
+const holders = [
+  { name: "keymaster", holds: "The signing key, your passkeys, and every grant. One small Go service on Vercel with Upstash Redis." },
+  { name: "Your MCP servers", holds: "Three public settings and a drop-in verifier for Go or Cloudflare Workers. Nothing secret." },
+  { name: "Assistants", holds: "A refresh token for each server you approved. Revoke any of them from one page." },
+];
+
+const snippet = [
+  '<span class="c">// go get github.com/amxv/keymaster</span>',
+  'v, err := resource.New(resource.Config{',
+  '    Issuer:       <span class="s">"https://api.keymaster.example.com"</span>,',
+  '    Resource:     <span class="s">"https://mcp.example.com/mcp"</span>,',
+  '    OwnerSubject: <span class="s">"owner"</span>,',
+  '})',
+  '<span class="k">if</span> err != nil {',
+  '    log.Fatal(err)',
+  '}',
+  'http.ListenAndServe(<span class="s">":8080"</span>, v.Handler(mcpServer))',
+].join("\n");
+
+const clients = ["ChatGPT", "Claude", "Claude Code", "Codex", "Gemini", "Meta Muse", "Grok"];
 ---
 
 <BaseLayout title={`${siteConfig.name} | ${siteConfig.strapline}`} description={siteConfig.description} siteConfig={siteConfig} primaryNav={primaryNav}>
-  <section class="hero shell">
-    <div class="hero__copy">
-      <p class="section-label">OAuth 2.1 · MCP · Passkeys</p>
-      <h1>One sign-in for every MCP server you run.</h1>
-      <p class="hero__lede">
-        keymaster replaces secret keys in MCP URLs with the OAuth flow ChatGPT and Claude already speak.
-        You approve each assistant once, with a passkey, for each server.
+  <div class="km">
+    <section class="k-hero">
+      <p class="k-eyebrow">Self-hosted OAuth 2.1 for personal MCP servers</p>
+      <h1>Take the keys out<br />of your URLs.</h1>
+      <p class="k-lede">
+        keymaster is a small authorization server you run for yourself. ChatGPT, Claude and other assistants
+        connect to your MCP servers by their plain address and sign in through it with your passkey.
       </p>
-      <div class="hero__actions">
-        <a class="button button--solid" href="/docs/setup">Deploy keymaster</a>
-        <a class="button button--ghost" href="/docs/protect-a-server">Protect a server</a>
+
+      <figure class="k-url" aria-label="An MCP URL with a secret key, and the same URL without it">
+        <div class="k-url__line">
+          <span class="k-url__base">https://mcp.example.com/mcp</span><span class="k-url__key"><span>?key=sk_9f2c41d07be3a71e</span></span>
+        </div>
+        <figcaption>
+          <span><b>Before</b> a permanent secret in every URL, copied into logs, history and screenshots.</span>
+          <span><b>After</b> a plain URL. Getting in takes your passkey and your approval.</span>
+        </figcaption>
+      </figure>
+
+      <div class="k-actions">
+        <a class="k-btn k-btn--solid" href="/docs/setup">Deploy keymaster</a>
+        <a class="k-btn" href="/docs/overview">How it works</a>
+        <a class="k-btn k-btn--quiet" href={siteConfig.repoUrl}>GitHub</a>
       </div>
-    </div>
-    <aside class="hero__panel">
-      <p class="hero__panel-label">On each MCP server</p>
-      <ul class="hero__signal-list">
-        <li><strong>KEYMASTER_ISSUER</strong> — where tokens come from.</li>
-        <li><strong>MCP_RESOURCE_URL</strong> — this server's exact URL.</li>
-        <li><strong>KEYMASTER_OWNER_SUBJECT</strong> — the only accepted owner.</li>
-      </ul>
-      <div class="hero__terminal">
-        <span>keymaster doctor https://mcp.example.com/mcp</span>
+    </section>
+
+    <section class="k-block">
+      <h2>One sign-in, every server</h2>
+      <ol class="k-steps">
+        {steps.map((s) => (
+          <li>
+            <span class="k-steps__n">{s.n}</span>
+            <h3>{s.title}</h3>
+            <p>{s.body}</p>
+            <code>{s.detail}</code>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="k-block k-block--split">
+      <div>
+        <h2>Who holds what</h2>
+        <p class="k-aside">Sign-in lives in one place. Your servers only check tokens, so adding one is a few lines and three settings.</p>
       </div>
-    </aside>
-  </section>
-  <section class="shell section-grid">
-    <div class="section-heading">
-      <p class="section-label">What it does</p>
-      <h2>Sign-in lives in one place.</h2>
-      <p>Passkeys, consent, client identities and signing keys are maintained once. Servers only check tokens.</p>
-    </div>
-    <div class="proof-grid">
-      {capabilities.map((item) => (
-        <article class="proof-card"><h3>{item.title}</h3><p>{item.body}</p></article>
-      ))}
-    </div>
-  </section>
-  <section class="shell docs-teaser">
-    <div class="section-heading">
-      <p class="section-label">Guides</p>
-      <h2>From deployment to connected assistants.</h2>
-    </div>
-    <div class="docs-teaser__grid">
-      {docs.map((entry) => (
-        <a class="docs-teaser__card" href={`/docs/${entry.id}`}>
-          <span>{entry.data.category}</span>
-          <h3>{entry.data.title}</h3>
-          <p>{entry.data.summary ?? entry.data.description}</p>
-        </a>
-      ))}
-    </div>
-  </section>
+      <dl class="k-holders">
+        {holders.map((h) => (
+          <div><dt>{h.name}</dt><dd>{h.holds}</dd></div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="k-block k-block--split">
+      <div>
+        <h2>Protect a server</h2>
+        <p class="k-aside">
+          Wrap your MCP handler. Discovery metadata, the 401 challenge and token checks are handled for you.
+          A Worker version ships alongside.
+        </p>
+        <a class="k-more" href="/docs/protect-a-server">Protect a server &rarr;</a>
+      </div>
+      <pre class="k-code"><code set:html={snippet} /></pre>
+    </section>
+
+    <section class="k-block">
+      <h2>Works with the assistants you use</h2>
+      <ul class="k-clients">{clients.map((c) => <li>{c}</li>)}</ul>
+      <p class="k-aside">
+        ChatGPT, Claude, Claude Code and Codex use pinned client identities. Gemini, Muse and Grok register
+        through a narrow endpoint that only accepts known callback hosts.
+      </p>
+    </section>
+
+    <section class="k-close">
+      <p>
+        <b>Single owner, by design.</b> keymaster issues tokens to one person for an explicit list of servers.
+        It is not a multi-user identity provider.
+      </p>
+      <div class="k-actions">
+        <a class="k-btn k-btn--solid" href="/docs/setup">Deploy keymaster</a>
+        <a class="k-btn" href="/docs/security">Security model</a>
+      </div>
+    </section>
+  </div>
 </BaseLayout>
+
+<style is:global>
+  @font-face { font-family: "Hedvig Letters Serif"; src: url("/fonts/hedvig-letters-serif.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Host Grotesk"; src: url("/fonts/host-grotesk.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+  @font-face { font-family: "Fragment Mono"; src: url("/fonts/fragment-mono.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+</style>
+
+<style>
+  .km {
+    overflow-x: clip;
+    --display: "Hedvig Letters Serif", "Iowan Old Style", Georgia, serif;
+    --sans: "Host Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "Fragment Mono", ui-monospace, "SF Mono", monospace;
+    --ease: cubic-bezier(.2, .7, .1, 1);
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 clamp(20px, 5vw, 48px) 96px;
+    font-family: var(--sans);
+    color: var(--ink);
+  }
+  h1, h2, h3 { font-weight: 400; margin: 0; }
+  p { margin: 0; }
+
+  .k-hero { padding: clamp(56px, 11vw, 128px) 0 clamp(48px, 8vw, 96px); }
+  .k-eyebrow {
+    font: 13px/1 var(--mono);
+    color: var(--muted);
+    margin-bottom: 28px;
+  }
+  h1 {
+    font-family: var(--display);
+    font-size: clamp(44px, 7.4vw, 92px);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+  }
+  .k-lede {
+    max-width: 600px;
+    margin-top: 28px;
+    font-size: clamp(17px, 1.6vw, 19px);
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  .k-url {
+    margin: 56px 0 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 28px 0 22px;
+  }
+  .k-url__line {
+    font: clamp(15px, 2.4vw, 26px)/1.3 var(--mono);
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .k-url__key {
+    position: relative;
+    display: inline-block;
+    color: var(--signal);
+    animation: fade 900ms var(--ease) 1500ms forwards;
+  }
+  .k-url__key::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: 54%;
+    height: 2px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: strike 700ms var(--ease) 700ms forwards;
+  }
+  @keyframes strike { to { transform: scaleX(1); } }
+  @keyframes fade { to { opacity: .28; } }
+  .k-url figcaption {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-top: 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .k-url figcaption b { font-weight: 600; color: var(--ink); margin-right: 6px; }
+
+  .k-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; }
+  .k-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 42px;
+    padding: 0 18px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font: 500 15px/1 var(--sans);
+    color: var(--ink);
+    text-decoration: none;
+    transition: border-color 160ms var(--ease), background 160ms var(--ease);
+  }
+  .k-btn:hover { border-color: var(--ink); }
+  .k-btn--solid { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .k-btn--solid:hover { background: var(--signal); border-color: var(--signal); }
+  .k-btn--quiet { border-color: transparent; color: var(--muted); }
+  .k-btn--quiet:hover { border-color: transparent; color: var(--ink); }
+
+  .k-block { padding: clamp(56px, 8vw, 88px) 0 0; }
+  h2 {
+    font-family: var(--display);
+    font-size: clamp(28px, 3.4vw, 38px);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .k-aside { margin-top: 14px; max-width: 440px; font-size: 15.5px; line-height: 1.6; color: var(--muted); }
+  .k-block > .k-aside { max-width: 640px; }
+
+  .k-steps {
+    list-style: none;
+    margin: 40px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--line);
+  }
+  .k-steps li { position: relative; padding: 28px 24px 0 0; }
+  .k-steps li::before {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bg);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+  .k-steps li:nth-child(3)::before { background: var(--signal); box-shadow: none; }
+  .k-steps__n { font: 12px/1 var(--mono); color: var(--muted); }
+  .k-steps h3 { margin-top: 14px; font: 600 16px/1.35 var(--sans); }
+  .k-steps p { margin-top: 8px; font-size: 14.5px; line-height: 1.55; color: var(--muted); }
+  .k-steps code {
+    display: inline-block;
+    margin-top: 14px;
+    font: 12px/1 var(--mono);
+    color: var(--ink);
+    background: none;
+    padding: 0;
+  }
+
+  .k-block--split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(28px, 5vw, 72px);
+    align-items: start;
+  }
+  .k-holders { margin: 0; border-top: 1px solid var(--line); }
+  .k-holders div {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 20px;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .k-holders dt { font: 13px/1.6 var(--mono); }
+  .k-holders dd { margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
+
+  .k-more { display: inline-block; margin-top: 22px; font-size: 15px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+  .k-more:hover { border-color: var(--ink); }
+
+  .k-code {
+    margin: 0;
+    padding: 24px 26px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface-muted);
+    font: 13.5px/1.75 var(--mono);
+    color: var(--ink);
+    overflow-x: auto;
+  }
+  .k-code code { font: inherit; background: none; padding: 0; color: inherit; }
+  .k-code .c { color: var(--muted); }
+  .k-code .s { color: var(--signal); }
+  .k-code .k { font-weight: 600; }
+
+  .k-clients {
+    list-style: none;
+    margin: 32px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 34px;
+    font-family: var(--display);
+    font-size: clamp(22px, 2.6vw, 30px);
+    line-height: 1.3;
+  }
+  .k-clients li:not(:last-child)::after { content: "\00b7"; margin-left: 34px; color: var(--muted); }
+  .k-block > .k-aside { margin-top: 22px; }
+
+  .k-close {
+    margin-top: clamp(72px, 10vw, 112px);
+    padding-top: 40px;
+    border-top: 1px solid var(--line);
+  }
+  .k-close p { max-width: 640px; font-size: 17px; line-height: 1.6; color: var(--muted); }
+  .k-close b { color: var(--ink); font-weight: 600; }
+  .k-close .k-actions { margin-top: 28px; }
+
+  .k-hero > * { animation: rise 700ms var(--ease) both; }
+  .k-hero > :nth-child(2) { animation-delay: 60ms; }
+  .k-hero > :nth-child(3) { animation-delay: 120ms; }
+  .k-hero > :nth-child(4) { animation-delay: 180ms; }
+  .k-hero > :nth-child(5) { animation-delay: 240ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .k-hero > *, .k-url__key, .k-url__key::after { animation: none; }
+    .k-url__key { opacity: .28; }
+    .k-url__key::after { transform: scaleX(1); }
+  }
+
+  @media (max-width: 860px) {
+    .k-steps { grid-template-columns: 1fr 1fr; row-gap: 32px; border-top: 0; }
+    .k-steps li { border-top: 1px solid var(--line); }
+    .k-block--split { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .k-steps { grid-template-columns: 1fr; }
+    .k-url figcaption { grid-template-columns: 1fr; gap: 10px; }
+    .k-holders div { grid-template-columns: 1fr; gap: 6px; }
+    .k-clients { gap: 6px 22px; }
+    .k-clients li:not(:last-child)::after { margin-left: 22px; }
+  }
+</style>

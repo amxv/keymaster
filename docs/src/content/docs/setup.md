@@ -1,20 +1,35 @@
 ---
 title: Deploy keymaster
-description: Deploy keymaster on Vercel with Upstash Redis, generate its signing key and enrollment token, and enroll your passkey.
+description: Fork keymaster, deploy it to your own Vercel project with Upstash Redis, and enroll your passkey.
 order: 2
 category: Start
-summary: Vercel, Redis, signing key, first passkey.
+summary: Fork, Vercel, Redis, first passkey.
 ---
+
+You run your own keymaster: your fork of the repository, your Vercel project, your Redis database and your passkey. Nothing is shared with anyone else's deployment.
 
 ## Prerequisites
 
-- A Vercel project for the API, deployed by GitHub Actions (`.github/workflows/ci.yml`).
-- An Upstash Redis database. keymaster keeps grants, refresh tokens, sessions, passkeys and registered clients there under one owner-scoped key prefix.
+- A GitHub account, to fork the repository. CI tests every push and deploys the API from your fork's `main`.
+- A Vercel account for the API, and the [Vercel CLI](https://vercel.com/docs/cli) to create the project.
+- An [Upstash](https://upstash.com) Redis database. keymaster keeps grants, refresh tokens, sessions, passkeys and registered clients there under one owner-scoped key prefix.
 - A permanent HTTPS hostname for the issuer, such as `https://api.keymaster.example.com`. The hostname is also the passkey relying party, so changing it later means enrolling passkeys again and reconnecting every assistant.
+- Go, to build the `keymaster` CLI.
 
-## 1. Generate secrets
+## 1. Fork and create the Vercel project
 
-Build the CLI from the repository and write each secret to a file. Nothing secret is printed.
+Fork [amxv/keymaster](https://github.com/amxv/keymaster), clone your fork, and link the repository root to a new Vercel project:
+
+```bash
+vercel link --yes --project keymaster-api
+cat .vercel/project.json   # orgId and projectId, used in step 4
+```
+
+`vercel.json` already selects the Go runtime and turns off Vercel's own Git deployments, so only CI deploys. Add your issuer hostname under **Settings → Domains**.
+
+## 2. Generate secrets
+
+In your clone, build the CLI and write each secret to a file. Nothing secret is printed.
 
 ```bash
 go build -o keymaster ./cmd/keymaster
@@ -24,7 +39,7 @@ go build -o keymaster ./cmd/keymaster
 
 `keygen` prints the `KEYMASTER_SIGNING_KEY_ID` to use. `bootstrap-token` prints the `KEYMASTER_BOOTSTRAP_TOKEN_HASH`. Keep `bootstrap-token.txt` until you have enrolled your first passkey, then delete it.
 
-## 2. Configure the Vercel project
+## 3. Configure the Vercel project
 
 Set these as Production environment variables. Mark the key and Redis token as sensitive.
 
@@ -51,19 +66,29 @@ Optional: `KEYMASTER_DCR_REDIRECT_HOSTS` (comma-separated extra callback hosts f
 
 `resource` must be the exact URL you paste into the assistant. `scopes` defaults to `["mcp"]`.
 
-## 3. Deploy and check
+## 4. Connect CI and deploy
 
-Push to `main`. CI runs the Go tests and deploys the API. Then:
+The deploy job runs only in repositories that set `VERCEL_API_PROJECT_ID`, so forks that skip this step only run tests. In your fork:
+
+```bash
+gh secret set VERCEL_API_TOKEN            # a Vercel access token, pasted at the prompt
+gh variable set VERCEL_ORG_ID --body <orgId>
+gh variable set VERCEL_API_PROJECT_ID --body <projectId>
+```
+
+Push to `main`, or run the **CI** workflow by hand with **redeploy_api** checked. CI runs the Go tests, `go vet` and `govulncheck`, and deploys only if they pass. Later pushes deploy when Go sources or `vercel.json` change. Then:
 
 ```bash
 curl -s https://api.keymaster.example.com/healthz
 curl -s https://api.keymaster.example.com/.well-known/oauth-authorization-server
 ```
 
-`/healthz` reports `"configured": true` and the configured resource URLs. If it reports `false`, the function log names the variable that failed validation, never its value.
+`/healthz` reports `"configured": true` and the version. If it reports `false`, the function log names the variable that failed validation, never its value. It never lists your protected servers.
 
-## 4. Enroll your passkey
+## 5. Enroll your passkey
 
 Open `https://api.keymaster.example.com/oauth/login`. While no owner exists, the page asks for the enrollment token. Paste the contents of `bootstrap-token.txt` and create a passkey. Enrollment works once; after it succeeds the token is useless.
 
 Add a second passkey from **Connected clients** right away, on another device, for recovery. Adding one requires a passkey sign-in within the last five minutes.
+
+If you ever lose every passkey, follow [Recovery](/docs/security#recovery).

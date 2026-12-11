@@ -17,7 +17,7 @@ summary: Protocol details for operators.
 | `/oauth/register` | Narrow RFC 7591 dynamic client registration |
 | `/oauth/revoke` | RFC 7009 revocation; revokes the whole grant |
 | `/oauth/login`, `/oauth/grants` | Owner sign-in and connected clients |
-| `/healthz` | Configuration status and resource URLs |
+| `/healthz` | Service name, version and whether configuration is valid; never the resource list |
 
 Metadata advertises `client_id_metadata_document_supported: true`, `authorization_response_iss_parameter_supported: true`, PKCE `S256` only, and token endpoint authentication `none`, `client_secret_basic`, `client_secret_post` (in that order). Secrets apply only to confidential clients created by registration.
 
@@ -56,5 +56,26 @@ Browser sessions, authorization requests and token exchanges have per-session an
 | `KEYMASTER_VERIFICATION_KEYS_JSON` | no | Retiring public keys during rotation, by key ID |
 | `KEYMASTER_CLIENTS_JSON` | no | Predefined public clients: `client_id`, `client_name`, `redirect_uris` |
 | `KEYMASTER_DCR_REDIRECT_HOSTS` | no | Extra HTTPS callback hosts for registration |
+
+## CLI
+
+| Command | Purpose |
+| --- | --- |
+| `keymaster keygen --out FILE` | Write a new ES256 signing key (mode 0600) and print its key ID |
+| `keymaster bootstrap-token --out FILE` | Write a one-time enrollment token and print its hash |
+| `keymaster recover --lost-passkeys\|--compromised [--yes]` | Reset owner state for [recovery](/docs/security#recovery). Reads `KEYMASTER_REDIS_REST_URL`, `KEYMASTER_REDIS_REST_TOKEN` and `KEYMASTER_OWNER_SUBJECT`; counts only until `--yes` |
+| `keymaster doctor MCP_URL [--issuer URL]` | Check a protected server and the issuer's metadata |
+
+Secrets are written to files, never printed.
+
+## Resource verifiers
+
+The Go `resource` package and `js/keymaster-resource.ts` behave identically. Both pass the shared vectors in `resource/testdata/verifier-vectors.json`:
+
+- A key set response over 64 KiB, with no keys or more than 16, with a duplicate `kid`, a private key member or a malformed EC key is refused as a whole. Keys of other types are skipped.
+- JSON with duplicate member names at any depth, more than 16 levels of nesting or invalid UTF-8 is refused. A token header may be at most 2 KiB.
+- Keys are cached for an hour. An unknown `kid` triggers at most one fetch a minute; requests that arrive during a fetch wait for it.
+
+## Environment variables
 
 Every Redis command times out within four seconds and is never retried, so an OAuth endpoint never holds a request open waiting on the store.

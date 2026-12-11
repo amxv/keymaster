@@ -1,15 +1,15 @@
 export const siteConfig = {
   name: "keymaster",
-  strapline: "One sign-in for all your MCP servers",
+  strapline: "Passkey OAuth for your MCP servers",
   description:
-    "keymaster is a single-owner OAuth 2.1 authorization server for MCP. Your servers check its short-lived tokens; ChatGPT, Claude and other assistants sign in through it with your passkey.",
+    "Self-hosted, passkey-powered OAuth for personal MCP infrastructure. Connect AI assistants without putting API keys in URLs.",
   repoUrl: "https://github.com/amxv/keymaster",
-  accentColor: "#b45309",
-  accentColorDark: "#fbbf24",
+  accentColor: "#4346d3",
+  accentColorDark: "#aab4ff",
   footerSections: [
     {
       title: "keymaster",
-      text: "A passkey-protected OAuth 2.1 authorization server for the MCP servers you run yourself."
+      text: "Self-hosted, passkey-powered OAuth 2.1 for the MCP servers you run yourself. Apache 2.0."
     },
     {
       title: "What it replaces",
