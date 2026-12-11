@@ -37,13 +37,13 @@ Usage:
                                          list, pre-approve or remove servers
                                          (servers are normally added by
                                          approving their first connection)
-  keymaster doctor MCP_URL [--issuer URL]
+  keymaster doctor MCP_URL [--keymaster URL]
                                          check that an MCP server challenges with
                                          keymaster discovery and that the issuer's
                                          metadata suits ChatGPT, Claude and Gemini
 
 Secrets are written to files, never printed. recover and resources read
-KEYMASTER_REDIS_REST_URL, KEYMASTER_REDIS_REST_TOKEN and KEYMASTER_OWNER_SUBJECT.
+KEYMASTER_REDIS_REST_URL and KEYMASTER_REDIS_REST_TOKEN.
 `
 
 func main() {

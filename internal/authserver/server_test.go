@@ -538,7 +538,7 @@ func TestCoreIssuedAccessIsAcceptedOnlyByItsResource(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 	call := func(resourceURL string, scopes []string) *httptest.ResponseRecorder {
-		v, err := resource.New(resource.Config{Issuer: config.Issuer, Resource: resourceURL, OwnerSubject: config.OwnerSubject, Scopes: scopes, JWKS: s.JWKS()})
+		v, err := resource.New(resource.Config{Issuer: config.Issuer, Resource: resourceURL, Scopes: scopes, JWKS: s.JWKS()})
 		if err != nil {
 			t.Fatal(err)
 		}

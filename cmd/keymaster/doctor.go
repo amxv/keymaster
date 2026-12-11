@@ -27,9 +27,9 @@ func (c *check) fail(format string, args ...any) {
 
 func doctor(args []string) error {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
-	issuerFlag := fs.String("issuer", "", "expected keymaster issuer (default: the one the server names)")
+	issuerFlag := fs.String("keymaster", "", "expected keymaster URL, KEYMASTER_URL (default: the one the server names)")
 	if len(args) == 0 {
-		return errors.New("usage: keymaster doctor MCP_URL [--issuer URL]")
+		return errors.New("usage: keymaster doctor MCP_URL [--keymaster URL]")
 	}
 	target := args[0]
 	if err := fs.Parse(args[1:]); err != nil {
@@ -107,7 +107,7 @@ func doctor(args []string) error {
 	}
 	issuer := prm.AuthorizationServers[0]
 	if *issuerFlag != "" && issuer != *issuerFlag {
-		c.fail("resource metadata names issuer %q, expected %q", issuer, *issuerFlag)
+		c.fail("resource metadata names keymaster %q, expected %q", issuer, *issuerFlag)
 	} else {
 		c.ok("authorization server %s (Claude uses only the first entry)", issuer)
 	}

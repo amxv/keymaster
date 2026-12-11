@@ -51,7 +51,7 @@ Both commands only count what they would remove until you add `--yes`. They neve
 
 1. **Replace the enrollment token first.** Run `keymaster bootstrap-token --out bootstrap-token.txt`, set the printed `KEYMASTER_BOOTSTRAP_TOKEN_HASH` on the API project, and deploy. Until this is live, whoever holds the old token could enroll.
 2. **For a compromise, also rotate everything the attacker may hold.** Rotate the Upstash token if the Redis credentials leaked. Replace the signing key as described for a [compromised key](#signing-key-rotation): grants removed in step 3 stop refreshing at once, but access tokens already issued stay valid for up to an hour unless the key changes.
-3. **Reset.** Export the deployment's `KEYMASTER_REDIS_REST_URL`, `KEYMASTER_REDIS_REST_TOKEN` and `KEYMASTER_OWNER_SUBJECT`, then run the command for your case, first without and then with `--yes`:
+3. **Reset.** Export the deployment's `KEYMASTER_REDIS_REST_URL` and `KEYMASTER_REDIS_REST_TOKEN`, then run the command for your case, first without and then with `--yes`:
 
    ```bash
    ./keymaster recover --lost-passkeys

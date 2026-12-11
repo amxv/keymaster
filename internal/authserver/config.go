@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/amxv/keymaster/resource"
 )
 
 const (
@@ -47,7 +49,9 @@ const (
 // No origin is inferred from requests, proxy headers, or Vercel preview variables.
 // HTTPClient is a trusted test seam; production uses a public-address-only client.
 type Config struct {
-	Issuer              string
+	Issuer string
+	// OwnerSubject is always resource.Owner in a deployment; tests vary it to
+	// isolate owners that share one Redis.
 	OwnerSubject        string
 	SigningKeyPEM       string
 	SigningKeyID        string
@@ -64,8 +68,8 @@ type Config struct {
 
 func ConfigFromEnv() (Config, error) {
 	c := Config{
-		Issuer:             os.Getenv("KEYMASTER_ISSUER"),
-		OwnerSubject:       os.Getenv("KEYMASTER_OWNER_SUBJECT"),
+		Issuer:             os.Getenv("KEYMASTER_URL"),
+		OwnerSubject:       resource.Owner,
 		SigningKeyPEM:      os.Getenv("KEYMASTER_SIGNING_KEY_PEM"),
 		SigningKeyID:       os.Getenv("KEYMASTER_SIGNING_KEY_ID"),
 		BootstrapTokenHash: os.Getenv("KEYMASTER_BOOTSTRAP_TOKEN_HASH"),
@@ -96,7 +100,7 @@ func (c *Config) validate() error {
 		return err
 	}
 	if !boundedText(c.OwnerSubject, 512) || strings.Contains(c.OwnerSubject, ",") {
-		return errors.New("KEYMASTER_OWNER_SUBJECT must be one explicit owner subject")
+		return errors.New("the owner subject must be one explicit subject")
 	}
 	if !boundedText(c.SigningKeyID, 128) || len(c.SigningKeyPEM) > 16384 || c.SigningKeyPEM == "" {
 		return errors.New("a durable signing private key and key ID are required")
@@ -153,7 +157,7 @@ func validResourceURL(raw string) bool {
 func issuerHost(issuer string) (string, error) {
 	u, err := url.Parse(issuer)
 	if err != nil || !validRedirect(issuer) || u.Path != "" || u.RawQuery != "" || strings.ContainsAny(issuer, "?#") || u.Port() != "" || u.Host != strings.ToLower(u.Host) || issuer != "https://"+u.Host {
-		return "", errors.New("MCP_OAUTH_ISSUER must be an exact lowercase public HTTPS origin without a port, path, query, or fragment")
+		return "", errors.New("KEYMASTER_URL must be this keymaster's exact lowercase public HTTPS origin without a port, path, query, or fragment")
 	}
 	return u.Host, nil
 }

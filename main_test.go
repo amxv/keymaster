@@ -21,8 +21,7 @@ func TestHealthzDoesNotListResources(t *testing.T) {
 	}
 	der, _ := x509.MarshalPKCS8PrivateKey(key)
 	for name, value := range map[string]string{
-		"KEYMASTER_ISSUER":           "https://api.keymaster.example.com",
-		"KEYMASTER_OWNER_SUBJECT":    "owner",
+		"KEYMASTER_URL":              "https://api.keymaster.example.com",
 		"KEYMASTER_SIGNING_KEY_PEM":  string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})),
 		"KEYMASTER_SIGNING_KEY_ID":   "test-key",
 		"KEYMASTER_REDIS_REST_URL":   "https://redis.example.com",

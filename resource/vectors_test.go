@@ -29,7 +29,6 @@ const vectorsPath = "testdata/verifier-vectors.json"
 type verifierVectors struct {
 	Issuer   string        `json:"issuer"`
 	Resource string        `json:"resource"`
-	Owner    string        `json:"owner"`
 	Now      int64         `json:"now"`
 	JWKS     string        `json:"jwks"`
 	Tokens   []tokenVector `json:"tokens"`
@@ -67,7 +66,7 @@ func TestVerifierVectors(t *testing.T) {
 		client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(document))}, nil
 		})}
-		v, err := New(Config{Issuer: vectors.Issuer, Resource: vectors.Resource, OwnerSubject: vectors.Owner, HTTPClient: client})
+		v, err := New(Config{Issuer: vectors.Issuer, Resource: vectors.Resource, HTTPClient: client})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -123,9 +122,9 @@ func TestWriteVerifierVectors(t *testing.T) {
 		s.FillBytes(sig[32:])
 		return input + "." + b64(sig)
 	}
-	vectors := verifierVectors{Issuer: "https://api.keymaster.example.com", Resource: "https://mcp.example.com/mcp", Owner: "owner", Now: now, JWKS: `{"keys":[` + k1 + `]}`}
+	vectors := verifierVectors{Issuer: "https://api.keymaster.example.com", Resource: "https://mcp.example.com/mcp", Now: now, JWKS: `{"keys":[` + k1 + `]}`}
 	claims := func(changes map[string]any) string {
-		c := map[string]any{"iss": vectors.Issuer, "aud": vectors.Resource, "sub": vectors.Owner, "iat": now - 60, "exp": now + 3540, "jti": "token-1", "scope": "mcp", "client_id": "https://chatgpt.com/oauth/client.json", "token_use": "access", "gid": "grant-1"}
+		c := map[string]any{"iss": vectors.Issuer, "aud": vectors.Resource, "sub": Owner, "iat": now - 60, "exp": now + 3540, "jti": "token-1", "scope": "mcp", "client_id": "https://chatgpt.com/oauth/client.json", "token_use": "access", "gid": "grant-1"}
 		for k, v := range changes {
 			if v == nil {
 				delete(c, k)

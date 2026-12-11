@@ -26,7 +26,7 @@ func NewTestIssuer(resourceURL string) (*TestIssuer, error) {
 	if err != nil {
 		return nil, err
 	}
-	t := &TestIssuer{key: key, kid: "test-key", config: Config{Issuer: "https://keymaster.example.com", Resource: resourceURL, OwnerSubject: "owner"}}
+	t := &TestIssuer{key: key, kid: "test-key", config: Config{Issuer: "https://keymaster.example.com", Resource: resourceURL}}
 	pad := func(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 	jwks, _ := json.Marshal(map[string]any{"keys": []map[string]string{{"kty": "EC", "use": "sig", "alg": "ES256", "kid": t.kid, "crv": "P-256", "x": pad(key.X.FillBytes(make([]byte, 32))), "y": pad(key.Y.FillBytes(make([]byte, 32)))}}})
 	t.config.JWKS = jwks
@@ -47,7 +47,7 @@ func (t *TestIssuer) Token(overrides map[string]any, scopes ...string) string {
 		scopes = []string{DefaultScope}
 	}
 	now := time.Now()
-	claims := map[string]any{"iss": t.config.Issuer, "aud": t.config.Resource, "sub": t.config.OwnerSubject, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "jti": "test-token", "scope": strings.Join(scopes, " "), "client_id": "https://chatgpt.com/oauth/client.json", "gid": "test-grant", "token_use": "access"}
+	claims := map[string]any{"iss": t.config.Issuer, "aud": t.config.Resource, "sub": Owner, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "jti": "test-token", "scope": strings.Join(scopes, " "), "client_id": "https://chatgpt.com/oauth/client.json", "gid": "test-grant", "token_use": "access"}
 	for k, v := range overrides {
 		if v == nil {
 			delete(claims, k)

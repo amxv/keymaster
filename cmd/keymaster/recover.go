@@ -10,6 +10,7 @@ import (
 
 	"github.com/amxv/keymaster/internal/authserver"
 	"github.com/amxv/keymaster/internal/redisrest"
+	"github.com/amxv/keymaster/resource"
 )
 
 const recoverUsage = "usage: keymaster recover --lost-passkeys|--compromised [--yes]"
@@ -67,9 +68,9 @@ func storeFromEnv() (*authserver.RedisStore, error) {
 	if err != nil {
 		return nil, errors.New("set KEYMASTER_REDIS_REST_URL and KEYMASTER_REDIS_REST_TOKEN to the deployment's Upstash REST credentials")
 	}
-	store, err := authserver.NewRedisStore(redis, os.Getenv("KEYMASTER_OWNER_SUBJECT"))
+	store, err := authserver.NewRedisStore(redis, resource.Owner)
 	if err != nil {
-		return nil, errors.New("set KEYMASTER_OWNER_SUBJECT to the deployment's owner subject")
+		return nil, err
 	}
 	return store, nil
 }

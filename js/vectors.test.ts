@@ -8,7 +8,6 @@ import { KeymasterVerifier } from "./keymaster-resource";
 type Vectors = {
   issuer: string;
   resource: string;
-  owner: string;
   now: number;
   jwks: string;
   tokens: { name: string; token: string; result: "ok" | "invalid_token" | "insufficient_scope" }[];
@@ -19,7 +18,7 @@ const vectors = JSON.parse(readFileSync(new URL("../resource/testdata/verifier-v
 
 function verifier(document: string) {
   const fetcher = (async () => new Response(document, { headers: { "Content-Type": "application/json" } })) as unknown as typeof fetch;
-  return new KeymasterVerifier({ issuer: vectors.issuer, resource: vectors.resource, ownerSubject: vectors.owner, fetch: fetcher }, () => vectors.now * 1000);
+  return new KeymasterVerifier({ issuer: vectors.issuer, resource: vectors.resource, fetch: fetcher }, () => vectors.now * 1000);
 }
 
 test("token vectors match the Go verifier", async () => {

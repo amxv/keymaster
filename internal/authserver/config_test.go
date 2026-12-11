@@ -9,6 +9,8 @@ import (
 	"encoding/pem"
 	"strings"
 	"testing"
+
+	"github.com/amxv/keymaster/resource"
 )
 
 const passkeyRPID = "api.keymaster.example.com"
@@ -23,7 +25,7 @@ func coreTestConfig(t *testing.T) Config {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Config{Issuer: Issuer, OwnerSubject: "test-owner", SigningKeyID: "test-key", SigningKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), Clients: []Client{{ID: "test-client", Name: "Test Client", RedirectURIs: []string{"https://client.example.com/callback"}}}}
+	return Config{Issuer: Issuer, OwnerSubject: resource.Owner, SigningKeyID: "test-key", SigningKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), Clients: []Client{{ID: "test-client", Name: "Test Client", RedirectURIs: []string{"https://client.example.com/callback"}}}}
 }
 
 func TestCoreConfigFailsClosed(t *testing.T) {
@@ -79,7 +81,7 @@ func TestCoreConfigFailsClosed(t *testing.T) {
 func TestCoreConfigFromEnv(t *testing.T) {
 	c := coreTestConfig(t)
 	for name, value := range map[string]string{
-		"KEYMASTER_ISSUER": Issuer, "KEYMASTER_OWNER_SUBJECT": c.OwnerSubject, "KEYMASTER_SIGNING_KEY_PEM": c.SigningKeyPEM, "KEYMASTER_SIGNING_KEY_ID": c.SigningKeyID,
+		"KEYMASTER_URL": Issuer, "KEYMASTER_SIGNING_KEY_PEM": c.SigningKeyPEM, "KEYMASTER_SIGNING_KEY_ID": c.SigningKeyID,
 		"KEYMASTER_CLIENTS_JSON": "", "KEYMASTER_VERIFICATION_KEYS_JSON": "", "KEYMASTER_BOOTSTRAP_TOKEN_HASH": "",
 		"KEYMASTER_DCR_REDIRECT_HOSTS": " grok.com , ",
 	} {

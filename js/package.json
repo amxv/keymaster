@@ -1,6 +1,6 @@
 {
   "name": "@amxv/keymaster",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Verify keymaster OAuth access tokens in Cloudflare Workers and other WebCrypto runtimes: RFC 9728 discovery, 401 challenges and offline ES256 checks for MCP servers.",
   "keywords": [
     "mcp",

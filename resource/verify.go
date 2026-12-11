@@ -65,7 +65,7 @@ func (v *Verifier) Verify(ctx context.Context, token string) (Principal, error) 
 	jti, okJTI := stringValue(claims, "jti")
 	clientID, okClient := stringValue(claims, "client_id")
 	scope, okScope := stringValue(claims, "scope")
-	if !okIss || issuer != v.config.Issuer || !okAud || audience != v.config.Resource || !okSub || subject != v.config.OwnerSubject ||
+	if !okIss || issuer != v.config.Issuer || !okAud || audience != v.config.Resource || !okSub || subject != Owner ||
 		!okUse || use != "access" || !okJTI || !bounded(jti) || !okClient || !bounded(clientID) || !okScope || !validScope(scope) {
 		return Principal{}, ErrInvalidToken
 	}

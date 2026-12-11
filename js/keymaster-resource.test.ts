@@ -27,7 +27,7 @@ const claims = (over: Record<string, unknown> = {}) => ({ iss: issuer, aud: reso
 describe("KeymasterVerifier", () => {
   test("accepts only the keymaster token profile", async () => {
     const s = await signer();
-    const v = new KeymasterVerifier({ issuer, resource, ownerSubject: owner, jwks: s.jwks });
+    const v = new KeymasterVerifier({ issuer, resource, jwks: s.jwks });
     const ok = await v.verify(await s.token(header(), claims()));
     expect(ok.ok).toBe(true);
     const other = await signer();
@@ -54,7 +54,7 @@ describe("KeymasterVerifier", () => {
 
   test("challenges, serves metadata, and refuses query tokens", async () => {
     const s = await signer();
-    const v = new KeymasterVerifier({ issuer, resource, ownerSubject: owner, jwks: s.jwks });
+    const v = new KeymasterVerifier({ issuer, resource, jwks: s.jwks });
     for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
       const res = (await v.gate(new Request("https://mcp.example.com" + path))) as Response;
       const doc = (await res.json()) as Record<string, unknown>;
@@ -80,7 +80,7 @@ describe("KeymasterVerifier", () => {
       expect(url).toBe(issuer + "/oauth/jwks.json");
       return Response.json(s.jwks);
     }) as unknown as typeof fetch;
-    const v = new KeymasterVerifier({ issuer, resource, ownerSubject: owner, fetch: fetcher }, () => clock);
+    const v = new KeymasterVerifier({ issuer, resource, fetch: fetcher }, () => clock);
     for (let i = 0; i < 3; i++) expect((await v.verify(await s.token(header(), claims()))).ok).toBe(true);
     for (let i = 0; i < 3; i++) await v.verify(await s.token(header("forged"), claims()));
     expect(fetches).toBe(1);
@@ -97,7 +97,7 @@ describe("KeymasterVerifier", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       return Response.json(s.jwks);
     }) as unknown as typeof fetch;
-    const v = new KeymasterVerifier({ issuer, resource, ownerSubject: owner, fetch: fetcher });
+    const v = new KeymasterVerifier({ issuer, resource, fetch: fetcher });
     const token = await s.token(header(), claims());
     const results = await Promise.all(Array.from({ length: 5 }, () => v.verify(token)));
     expect(results.map((r) => r.ok)).toEqual([true, true, true, true, true]);
@@ -106,11 +106,10 @@ describe("KeymasterVerifier", () => {
 
   test("rejects unsafe configuration", () => {
     for (const c of [
-      { issuer: issuer + "/", resource, ownerSubject: owner },
-      { issuer: "http://api.keymaster.example.com", resource, ownerSubject: owner },
-      { issuer, resource: "https://mcp.example.com", ownerSubject: owner },
-      { issuer, resource: resource + "?key=1", ownerSubject: owner },
-      { issuer, resource, ownerSubject: "" },
+      { issuer: issuer + "/", resource },
+      { issuer: "http://api.keymaster.example.com", resource },
+      { issuer, resource: "https://mcp.example.com" },
+      { issuer, resource: resource + "?key=1" },
     ]) expect(() => new KeymasterVerifier(c)).toThrow();
   });
 });

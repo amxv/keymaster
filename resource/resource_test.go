@@ -19,7 +19,7 @@ import (
 const (
 	testIssuer   = "https://api.keymaster.example.com"
 	testResource = "https://mcp.example.com/mcp"
-	testOwner    = "owner"
+	testOwner    = Owner
 )
 
 type signer struct {
@@ -68,7 +68,7 @@ func goodClaims(now time.Time) map[string]any {
 
 func verifier(t *testing.T, s signer) *Verifier {
 	t.Helper()
-	v, err := New(Config{Issuer: testIssuer, Resource: testResource, OwnerSubject: testOwner, JWKS: s.jwks()})
+	v, err := New(Config{Issuer: testIssuer, Resource: testResource, JWKS: s.jwks()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestKeysAreFetchedFromTheIssuerAndRefetchIsRateLimited(t *testing.T) {
 		_, _ = rec.Write(s.jwks())
 		return rec.Result(), nil
 	})}
-	v, err := New(Config{Issuer: testIssuer, Resource: testResource, OwnerSubject: testOwner, HTTPClient: client})
+	v, err := New(Config{Issuer: testIssuer, Resource: testResource, HTTPClient: client})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,14 +199,13 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 
 func TestConfigFailsClosed(t *testing.T) {
 	for _, c := range []Config{
-		{Issuer: "", Resource: testResource, OwnerSubject: testOwner},
-		{Issuer: testIssuer + "/", Resource: testResource, OwnerSubject: testOwner},
-		{Issuer: "http://api.keymaster.example.com", Resource: testResource, OwnerSubject: testOwner},
-		{Issuer: testIssuer, Resource: "https://mcp.example.com", OwnerSubject: testOwner},
-		{Issuer: testIssuer, Resource: "https://mcp.example.com/mcp/", OwnerSubject: testOwner},
-		{Issuer: testIssuer, Resource: "https://mcp.example.com/mcp?key=1", OwnerSubject: testOwner},
-		{Issuer: testIssuer, Resource: testResource, OwnerSubject: ""},
-		{Issuer: testIssuer, Resource: testResource, OwnerSubject: testOwner, Scopes: []string{"two words"}},
+		{Issuer: "", Resource: testResource},
+		{Issuer: testIssuer + "/", Resource: testResource},
+		{Issuer: "http://api.keymaster.example.com", Resource: testResource},
+		{Issuer: testIssuer, Resource: "https://mcp.example.com"},
+		{Issuer: testIssuer, Resource: "https://mcp.example.com/mcp/"},
+		{Issuer: testIssuer, Resource: "https://mcp.example.com/mcp?key=1"},
+		{Issuer: testIssuer, Resource: testResource, Scopes: []string{"two words"}},
 	} {
 		if _, err := New(c); err == nil {
 			t.Errorf("unsafe config accepted: %+v", c)

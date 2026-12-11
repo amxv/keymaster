@@ -31,7 +31,7 @@ Metadata advertises `client_id_metadata_document_supported: true`, `authorizatio
 
 ## Access token profile
 
-ES256 JWT with header `typ: at+jwt` and the active `kid`. Claims: `iss` (issuer), `aud` (one resource URL, a string), `sub` (owner), `iat`, `exp` (one hour later, never past the grant), `jti`, `scope`, `client_id`, `gid` (grant), `token_use: access`. Resource servers reject any other algorithm or type, embedded key headers, a list audience, and lifetimes over one hour.
+ES256 JWT with header `typ: at+jwt` and the active `kid`. Claims: `iss` (issuer), `aud` (one resource URL, a string), `sub` (always `owner`: keymaster has one owner), `iat`, `exp` (one hour later, never past the grant), `jti`, `scope`, `client_id`, `gid` (grant), `token_use: access`. Resource servers reject any other algorithm or type, embedded key headers, a list audience, and lifetimes over one hour.
 
 ## Refresh tokens and grants
 
@@ -49,8 +49,7 @@ Browser sessions, authorization requests and token exchanges have per-session an
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `KEYMASTER_ISSUER` | yes | Exact issuer origin |
-| `KEYMASTER_OWNER_SUBJECT` | yes | The single owner subject |
+| `KEYMASTER_URL` | yes | This keymaster's exact public origin, such as `https://api.keymaster.example.com`; it is the token issuer and the passkey relying party |
 | `KEYMASTER_SIGNING_KEY_PEM`, `KEYMASTER_SIGNING_KEY_ID` | yes | Active ES256 P-256 key |
 | `KEYMASTER_REDIS_REST_URL`, `KEYMASTER_REDIS_REST_TOKEN` | yes | Upstash REST endpoint |
 | `KEYMASTER_BOOTSTRAP_TOKEN_HASH` | first enrollment | SHA-256 of the one-time enrollment token |
@@ -66,9 +65,9 @@ Install with `go install github.com/amxv/keymaster/cmd/keymaster@latest`.
 | --- | --- |
 | `keymaster keygen --out FILE` | Write a new ES256 signing key (mode 0600) and print its key ID |
 | `keymaster bootstrap-token --out FILE` | Write a one-time enrollment token and print its hash |
-| `keymaster recover --lost-passkeys\|--compromised [--yes]` | Reset owner state for [recovery](/docs/security#recovery). Reads `KEYMASTER_REDIS_REST_URL`, `KEYMASTER_REDIS_REST_TOKEN` and `KEYMASTER_OWNER_SUBJECT`; counts only until `--yes` |
+| `keymaster recover --lost-passkeys\|--compromised [--yes]` | Reset owner state for [recovery](/docs/security#recovery). Reads `KEYMASTER_REDIS_REST_URL` and `KEYMASTER_REDIS_REST_TOKEN`; counts only until `--yes` |
 | `keymaster resources list \| add URL NAME \| remove URL` | List, pre-approve or remove servers in Redis (same variables as `recover`). Servers are normally added by approving their first connection |
-| `keymaster doctor MCP_URL [--issuer URL]` | Check a protected server and the issuer's metadata |
+| `keymaster doctor MCP_URL [--keymaster URL]` | Check a protected server and the issuer's metadata |
 
 Secrets are written to files, never printed.
 

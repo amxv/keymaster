@@ -6,6 +6,13 @@ category: Reference
 summary: What changed in each version.
 ---
 
+## 0.2.0 (Unreleased)
+
+- `KEYMASTER_ISSUER` is renamed `KEYMASTER_URL`, on keymaster and on every protected server.
+- `KEYMASTER_OWNER_SUBJECT` is gone. keymaster has one owner, so every token's subject is the fixed value `owner` (`resource.Owner` in Go, `OWNER` in `@amxv/keymaster`). The Go `resource.Config.OwnerSubject` field and the npm `ownerSubject` option are removed.
+- `keymaster doctor --issuer` is renamed `--keymaster`. `recover` and `resources` no longer read an owner variable.
+- **Upgrade:** on keymaster and on each server, set `KEYMASTER_URL` to the old `KEYMASTER_ISSUER` value before deploying 0.2.0, then delete `KEYMASTER_ISSUER` and `KEYMASTER_OWNER_SUBJECT`. A deployment that used an owner subject other than `owner` must re-enroll its passkey and reconnect its assistants, because owner state is keyed by the subject.
+
 ## 0.1.0 (2026-12-11)
 
 Published as [v0.1.0](https://github.com/amxv/keymaster/releases/tag/v0.1.0) ([`5aa0286`](https://github.com/amxv/keymaster/commit/5aa0286)): the API, `go install github.com/amxv/keymaster/cmd/keymaster@v0.1.0`, the Go module `github.com/amxv/keymaster/resource`, and the npm package [`@amxv/keymaster@0.1.0`](https://www.npmjs.com/package/@amxv/keymaster). Setup: [Deploy keymaster](/docs/setup), [Protect a server](/docs/protect-a-server).

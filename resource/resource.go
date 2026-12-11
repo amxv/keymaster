@@ -18,12 +18,14 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 )
 
 const (
 	// MetadataPath is the RFC 9728 protected resource metadata path.
 	MetadataPath = "/.well-known/oauth-protected-resource"
+	// Owner is the subject of every keymaster access token: keymaster has one
+	// owner, so the subject is fixed rather than configured.
+	Owner = "owner"
 	// DefaultScope is the scope keymaster grants a resource with no scope list.
 	DefaultScope = "mcp"
 	// MaxTokenLifetime is the longest exp-iat span accepted, matching
@@ -41,12 +43,10 @@ var (
 // Config contains only public information. Issuer and Resource are compared
 // byte for byte with token claims.
 type Config struct {
-	// Issuer is the keymaster origin, for example https://api.keymaster.example.com.
+	// Issuer is the keymaster origin (KEYMASTER_URL), for example https://api.keymaster.example.com.
 	Issuer string
 	// Resource is this server's canonical MCP URL, for example https://mcp.example.com/mcp.
 	Resource string
-	// OwnerSubject is the only subject accepted.
-	OwnerSubject string
 	// Scopes are the scopes every request must carry. Empty means DefaultScope.
 	Scopes []string
 	// HTTPClient is a trusted test transport. Leave nil in production.
@@ -56,24 +56,21 @@ type Config struct {
 	JWKS []byte
 }
 
-// ConfigFromEnv reads KEYMASTER_ISSUER, MCP_RESOURCE_URL and
-// KEYMASTER_OWNER_SUBJECT, and fails if any is missing or malformed.
+// ConfigFromEnv reads KEYMASTER_URL and MCP_RESOURCE_URL, and fails if either
+// is missing or malformed.
 func ConfigFromEnv() (Config, error) {
-	c := Config{Issuer: os.Getenv("KEYMASTER_ISSUER"), Resource: os.Getenv("MCP_RESOURCE_URL"), OwnerSubject: os.Getenv("KEYMASTER_OWNER_SUBJECT")}
+	c := Config{Issuer: os.Getenv("KEYMASTER_URL"), Resource: os.Getenv("MCP_RESOURCE_URL")}
 	return c, c.validate()
 }
 
 func (c *Config) validate() error {
 	issuer, err := publicHTTPSURL(c.Issuer)
 	if err != nil || (issuer.Path != "" && issuer.Path != "/") || strings.HasSuffix(c.Issuer, "/") {
-		return errors.New("KEYMASTER_ISSUER must be an HTTPS origin without a path")
+		return errors.New("KEYMASTER_URL must be your keymaster's HTTPS origin, such as https://api.keymaster.example.com, without a path")
 	}
 	resource, err := publicHTTPSURL(c.Resource)
 	if err != nil || resource.Path == "" || resource.Path == "/" || strings.HasSuffix(resource.Path, "/") {
 		return errors.New("MCP_RESOURCE_URL must be this server's public HTTPS MCP URL, such as https://mcp.example.com/mcp")
-	}
-	if c.OwnerSubject == "" || len(c.OwnerSubject) > 512 || strings.TrimSpace(c.OwnerSubject) != c.OwnerSubject || strings.ContainsFunc(c.OwnerSubject, unicode.IsControl) {
-		return errors.New("KEYMASTER_OWNER_SUBJECT must name the keymaster owner")
 	}
 	if len(c.Scopes) == 0 {
 		c.Scopes = []string{DefaultScope}

@@ -24,7 +24,7 @@ keymaster is an OAuth 2.1 authorization server for one person: you. It replaces 
 - The callback hosts accepted for dynamic registration.
 - Token signing keys and their rotation.
 
-An MCP server only knows three values: the keymaster issuer, its own canonical URL, and the owner subject. See [Protect a server](/docs/protect-a-server).
+An MCP server only knows two values: `KEYMASTER_URL` and its own MCP URL. See [Protect a server](/docs/protect-a-server).
 
 ## Limits to know
 

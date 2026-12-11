@@ -22,13 +22,12 @@ export default {
 };
 ```
 
-Set three public variables (in `wrangler.jsonc` `vars`):
+Set two public variables (in `wrangler.jsonc` `vars`):
 
 | Variable | Value |
 | --- | --- |
-| `KEYMASTER_ISSUER` | Your keymaster origin, such as `https://api.keymaster.example.com` |
+| `KEYMASTER_URL` | Your keymaster, such as `https://api.keymaster.example.com` |
 | `MCP_RESOURCE_URL` | This server's exact public MCP URL, such as `https://mcp.example.com/mcp` |
-| `KEYMASTER_OWNER_SUBJECT` | keymaster's owner subject |
 
 Route both `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` to the Worker. See [Protect a server](https://keymaster.ashray.xyz/docs/protect-a-server).
 

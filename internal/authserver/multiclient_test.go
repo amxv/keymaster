@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -86,7 +87,7 @@ func multiClientTokens(t *testing.T, s *Server, clientID string, scopes []string
 // client refreshes, not on each access; access tokens expire within AccessTTL.
 func multiClientMCP(t *testing.T, s *Server) func(string, string) *httptest.ResponseRecorder {
 	t.Helper()
-	v, err := resource.New(resource.Config{Issuer: s.config.Issuer, Resource: testResourceURL, OwnerSubject: s.config.OwnerSubject, Scopes: []string{ScopeRead}, JWKS: s.JWKS()})
+	v, err := resource.New(resource.Config{Issuer: s.config.Issuer, Resource: testResourceURL, Scopes: []string{ScopeRead}, JWKS: s.JWKS()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +132,20 @@ func (m *multiClientMemoryStore) CompareAndSwap(_ context.Context, bucket, id st
 func TestMultiplePublicClientsHaveIndependentGrants(t *testing.T) {
 	t.Run("memory", func(t *testing.T) { testMultiplePublicClients(t, &multiClientMemoryStore{newCoreMemoryStore()}) })
 	t.Run("redis", func(t *testing.T) {
-		store, _, _ := oauthRedisFixture(t)
+		// Tokens always name resource.Owner, so this store uses that owner and
+		// removes its keys afterwards.
+		_, _, bridge := oauthRedisFixture(t)
+		store := testStore(t, bridge, resource.Owner)
+		t.Cleanup(func() {
+			ctx := context.Background()
+			v, err := bridge.Command(ctx, "KEYS", store.prefix+"*")
+			var keys []string
+			if err == nil && json.Unmarshal(v, &keys) == nil {
+				for _, k := range keys {
+					_, _ = bridge.Command(ctx, "DEL", k)
+				}
+			}
+		})
 		if err := store.AddResource(context.Background(), testResources()[0]); err != nil {
 			t.Fatal(err)
 		}

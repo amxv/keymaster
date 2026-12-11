@@ -21,7 +21,7 @@ There is no server list to maintain. The first time an assistant connects to a s
 - [Protect a server](https://keymaster.ashray.xyz/docs/protect-a-server):
   - Go: `go get github.com/amxv/keymaster` and wrap your handler with `github.com/amxv/keymaster/resource`.
   - Cloudflare Workers: `npm install @amxv/keymaster`.
-  - Set `KEYMASTER_ISSUER`, `MCP_RESOURCE_URL` and `KEYMASTER_OWNER_SUBJECT`, deploy, and connect.
+  - Set `KEYMASTER_URL` (your keymaster, such as `https://api.keymaster.example.com`) and `MCP_RESOURCE_URL` (the server's own MCP URL), deploy, and connect.
 - Check a server with `go install github.com/amxv/keymaster/cmd/keymaster@latest`, then `keymaster doctor <url>`.
 - [Connect assistants](https://keymaster.ashray.xyz/docs/connect-assistants), and read the [security model](https://keymaster.ashray.xyz/docs/security), including recovery.
 

@@ -12,11 +12,10 @@ A protected server does three things: it serves protected resource metadata, it 
 
 | Variable | Value |
 | --- | --- |
-| `KEYMASTER_ISSUER` | The keymaster issuer origin |
+| `KEYMASTER_URL` | Your keymaster, such as `https://api.keymaster.example.com` |
 | `MCP_RESOURCE_URL` | This server's exact public MCP URL: the one you paste into assistants |
-| `KEYMASTER_OWNER_SUBJECT` | The same owner subject keymaster uses |
 
-None of these are secrets. The server fetches keymaster's public keys from `/oauth/jwks.json`, caches them for an hour, and refetches at most once a minute when it sees an unknown key ID.
+Neither is a secret, and there is no owner setting: every keymaster token names the same fixed owner, `owner`. The server fetches keymaster's public keys from `/oauth/jwks.json`, caches them for an hour, and refetches at most once a minute when it sees an unknown key ID.
 
 ## Go
 
@@ -27,11 +26,11 @@ go get github.com/amxv/keymaster
 ```go
 import keymaster "github.com/amxv/keymaster/resource"
 
-v, err := keymaster.New(keymaster.Config{
-	Issuer:       os.Getenv("KEYMASTER_ISSUER"),
-	Resource:     os.Getenv("MCP_RESOURCE_URL"),
-	OwnerSubject: os.Getenv("KEYMASTER_OWNER_SUBJECT"),
-})
+config, err := keymaster.ConfigFromEnv() // KEYMASTER_URL, MCP_RESOURCE_URL
+if err != nil {
+	// fail closed: serve 503
+}
+v, err := keymaster.New(config)
 if err != nil {
 	// fail closed: serve 503
 }
@@ -80,7 +79,7 @@ Deploy the server, then check it with doctor:
 
 ```bash
 go install github.com/amxv/keymaster/cmd/keymaster@latest
-keymaster doctor https://mcp.example.com/mcp --issuer https://api.keymaster.example.com
+keymaster doctor https://mcp.example.com/mcp --keymaster https://api.keymaster.example.com
 ```
 
 Then connect an assistant to the server's URL. keymaster's consent page shows **New server** the first time; approve it, and that server is added. Later connections from other assistants show the usual consent.

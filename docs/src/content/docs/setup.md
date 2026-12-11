@@ -45,8 +45,7 @@ Set these as Production environment variables. Mark the key and Redis token as s
 
 | Variable | Value |
 | --- | --- |
-| `KEYMASTER_ISSUER` | The exact issuer origin, lowercase, no path or trailing slash |
-| `KEYMASTER_OWNER_SUBJECT` | Your stable owner identifier, for example `owner`. Every protected server must use the same value |
+| `KEYMASTER_URL` | This keymaster's exact public origin, such as `https://api.keymaster.example.com`: lowercase, no path or trailing slash |
 | `KEYMASTER_SIGNING_KEY_PEM` | Contents of `signing-key.pem` |
 | `KEYMASTER_SIGNING_KEY_ID` | The key ID printed by `keygen` |
 | `KEYMASTER_BOOTSTRAP_TOKEN_HASH` | The hash printed by `bootstrap-token` |

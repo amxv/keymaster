@@ -11,16 +11,15 @@ const steps = [
 
 const holders = [
   { name: "keymaster", holds: "The signing key, your passkeys, and every grant. One small Go service on Vercel with Upstash Redis." },
-  { name: "Your MCP servers", holds: "Three public settings and a verifier package for Go or Cloudflare Workers. Nothing secret, and nothing to register." },
+  { name: "Your MCP servers", holds: "Two public settings, KEYMASTER_URL and its own URL, plus a verifier package for Go or Cloudflare Workers. Nothing secret, and nothing to register." },
   { name: "Assistants", holds: "A refresh token for each server you approved. Revoke any of them from one page." },
 ];
 
 const snippet = [
   '<span class="c">// go get github.com/amxv/keymaster</span>',
   'v, err := resource.New(resource.Config{',
-  '    Issuer:       <span class="s">"https://api.keymaster.example.com"</span>,',
-  '    Resource:     <span class="s">"https://mcp.example.com/mcp"</span>,',
-  '    OwnerSubject: <span class="s">"owner"</span>,',
+  '    Issuer:   <span class="s">"https://api.keymaster.example.com"</span>,',
+  '    Resource: <span class="s">"https://mcp.example.com/mcp"</span>,',
   '})',
   '<span class="k">if</span> err != nil {',
   '    log.Fatal(err)',
@@ -75,7 +74,7 @@ const clients = ["ChatGPT", "Claude", "Claude Code", "Codex", "Gemini", "Meta Mu
     <section class="k-block k-block--split">
       <div>
         <h2>Who holds what</h2>
-        <p class="k-aside">Sign-in lives in one place. Your servers only check tokens, so adding one is a few lines and three settings.</p>
+        <p class="k-aside">Sign-in lives in one place. Your servers only check tokens, so adding one is a few lines and two settings.</p>
       </div>
       <dl class="k-holders">
         {holders.map((h) => (
