@@ -71,9 +71,9 @@ func TestClaudeAIConnectorCompletesAuthorization(t *testing.T) {
 		t.Fatal("Claude.ai callback origin missing from consent CSP", csp)
 	}
 	response = h.form("/oauth/consent", url.Values{"request": {session.PendingID}, "decision": {"approve"}, "scope": {"mail.read", "mail.write", "mail.send"}})
-	location := response.Header().Get("Location")
+	location := clientRedirect(response)
 	callback, err := url.Parse(location)
-	if response.Code != http.StatusSeeOther || err != nil || !strings.HasPrefix(location, ClaudeAIRedirectURI+"?") || callback.Query().Get("iss") != config.Issuer ||
+	if response.Code != http.StatusOK || err != nil || !strings.HasPrefix(location, ClaudeAIRedirectURI+"?") || callback.Query().Get("iss") != config.Issuer ||
 		callback.Query().Get("state") != "claude-ai-state" || callback.Query().Get("code") == "" {
 		t.Fatal("authorization did not return to Claude.ai", response.Code, location)
 	}

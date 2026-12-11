@@ -79,7 +79,7 @@ func TestAnonymousFloodCannotBlockExistingLoginConsentOrRevocation(t *testing.T)
 		t.Fatalf("consent blocked: %d %s", w.Code, w.Body.String())
 	}
 	w = h.form("/oauth/consent", url.Values{"request": {pending}, "decision": {"approve"}, "scope": {ScopeRead}})
-	if w.Code != 303 {
+	if clientRedirect(w) == "" {
 		t.Fatalf("approval blocked: %d %s", w.Code, w.Body.String())
 	}
 	var grantID string

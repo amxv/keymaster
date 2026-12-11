@@ -90,8 +90,8 @@ func testAuthorizationBrowserHandoff(t *testing.T, clientID string, bootstrap bo
 	}
 	continuation, _ := url.Parse(result.Next)
 	response = h.form("/oauth/consent", url.Values{"request": {continuation.Query().Get("request")}, "decision": {"approve"}, "scope": {"mail.read", "mail.send"}})
-	callback, err := url.Parse(response.Header().Get("Location"))
-	if response.Code != http.StatusSeeOther || err != nil || callback.Scheme+"://"+callback.Host+callback.Path != client.RedirectURIs[0] || callback.Query().Get("state") != state || callback.Query().Get("iss") != config.Issuer || callback.Query().Get("code") == "" {
+	callback, err := url.Parse(clientRedirect(response))
+	if response.Code != http.StatusOK || err != nil || callback.Scheme+"://"+callback.Host+callback.Path != client.RedirectURIs[0] || callback.Query().Get("state") != state || callback.Query().Get("iss") != config.Issuer || callback.Query().Get("code") == "" {
 		t.Fatal("authorization callback changed", response.Code, response.Body.String(), callback, err)
 	}
 	response = h.request("POST", "/oauth/token", url.Values{"grant_type": {"authorization_code"}, "client_id": {client.ID}, "redirect_uri": {client.RedirectURIs[0]}, "resource": {testResourceURL}, "code": {callback.Query().Get("code")}, "code_verifier": {verifier}}.Encode(), "application/x-www-form-urlencoded", "")
@@ -148,8 +148,8 @@ func TestAuthorizationInterruptedBrowserSessionCanRestart(t *testing.T) {
 			}
 			assertNoAuthorizationIssued(t, h)
 			response = h.form("/oauth/consent", url.Values{"request": {current}, "decision": {"deny"}})
-			callback, _ := url.Parse(response.Header().Get("Location"))
-			if response.Code != 303 || callback.Query().Get("error") != "access_denied" || callback.Query().Get("state") != "opaque-client-state" {
+			callback, _ := url.Parse(clientRedirect(response))
+			if response.Code != http.StatusOK || callback.Query().Get("error") != "access_denied" || callback.Query().Get("state") != "opaque-client-state" {
 				t.Fatal("denial lost original request", response.Code, response.Body.String())
 			}
 			assertNoAuthorizationIssued(t, h)

@@ -328,7 +328,7 @@ func (b *Browser) consent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.Redirect(w, r, next, http.StatusSeeOther)
+	continueToClient(w, next)
 }
 func (b *Browser) grants(w http.ResponseWriter, r *http.Request) {
 	_, session, ok := b.requireSession(w, r, true)
@@ -460,4 +460,23 @@ func serveAsset(w http.ResponseWriter, r *http.Request) bool {
 	w.Header().Set("Cache-Control", cache)
 	_, _ = w.Write(data)
 	return true
+}
+
+// continueToClient ends a consent form submission on this origin, then sends
+// the browser to the client's callback with a Refresh navigation. Browsers
+// apply the consent page's CSP form-action to every redirect that follows a
+// form POST, so a 303 straight to a callback that itself redirects elsewhere
+// (Google's account-linking callback does) is cancelled mid-chain and the
+// client never receives the code.
+func continueToClient(w http.ResponseWriter, target string) {
+	escaped := template.HTMLEscapeString(target)
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	h.Set("Refresh", "0;url="+target)
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.WriteString(w, `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=`+escaped+`"><title>Returning to your assistant</title><p>Returning to your assistant. <a href="`+escaped+`">Continue</a></p>`)
 }

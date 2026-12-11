@@ -621,10 +621,10 @@ func testBrowserAuthorizationAtIssuer(t *testing.T, issuer string) {
 		t.Fatal("callback redirect blocked or CSP too broad", csp)
 	}
 	response = h.form("/oauth/consent", url.Values{"request": {id}, "decision": {"approve"}, "scope": {"mail.read", "mail.send"}})
-	if response.Code != 303 {
+	if clientRedirect(response) == "" {
 		t.Fatal(response.Code, response.Body.String())
 	}
-	callback, err := url.Parse(response.Header().Get("Location"))
+	callback, err := url.Parse(clientRedirect(response))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -683,8 +683,8 @@ func TestBrowserConsentDenialExpansionSupersessionAndExpiry(t *testing.T) {
 		t.Fatal("invalid consent created grant")
 	}
 	response := h.form("/oauth/consent", url.Values{"request": {id}, "decision": {"deny"}})
-	callback, _ := url.Parse(response.Header().Get("Location"))
-	if response.Code != 303 || callback.Query().Get("error") != "access_denied" || callback.Query().Get("iss") != Issuer || len(h.store.grants) != 0 {
+	callback, _ := url.Parse(clientRedirect(response))
+	if response.Code != http.StatusOK || callback.Query().Get("error") != "access_denied" || callback.Query().Get("iss") != Issuer || len(h.store.grants) != 0 {
 		t.Fatal("invalid denial", response.Code, response.Body.String())
 	}
 	old, _ := h.authorize("mail.read")
@@ -791,7 +791,7 @@ func TestExportOAuthVisualFixtures(t *testing.T) {
 	id, _ := h.authorize("mail.read mail.write mail.send")
 	write("consent", h.get("/oauth/consent?request="+id))
 	response := h.form("/oauth/consent", url.Values{"request": {id}, "decision": {"approve"}, "scope": {"mail.read", "mail.write", "mail.send"}})
-	if response.Code != http.StatusSeeOther {
+	if clientRedirect(response) == "" {
 		t.Fatal("synthetic consent failed", response.Code)
 	}
 	write("grants", h.get("/oauth/grants"))

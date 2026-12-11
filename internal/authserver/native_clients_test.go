@@ -143,9 +143,9 @@ func TestNativeCLIBrowserAuthorizationReturnsToLoopback(t *testing.T) {
 				t.Fatal("loopback callback origin missing from consent CSP", csp)
 			}
 			response = h.form("/oauth/consent", url.Values{"request": {session.PendingID}, "decision": {"approve"}, "scope": {"mail.read", "mail.write", "mail.send"}})
-			location := response.Header().Get("Location")
+			location := clientRedirect(response)
 			callback, err := url.Parse(location)
-			if response.Code != http.StatusSeeOther || err != nil || !strings.HasPrefix(location, tc.redirect+"?") || callback.Query().Get("iss") != config.Issuer || callback.Query().Get("state") != "cli-state" || callback.Query().Get("code") == "" {
+			if response.Code != http.StatusOK || err != nil || !strings.HasPrefix(location, tc.redirect+"?") || callback.Query().Get("iss") != config.Issuer || callback.Query().Get("state") != "cli-state" || callback.Query().Get("code") == "" {
 				t.Fatal("authorization did not return to the CLI listener", response.Code, location)
 			}
 			token := url.Values{"grant_type": {"authorization_code"}, "client_id": {tc.clientID}, "redirect_uri": {tc.redirect}, "resource": {testResourceURL}, "code": {callback.Query().Get("code")}, "code_verifier": {verifier}}
