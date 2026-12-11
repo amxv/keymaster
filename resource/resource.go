@@ -3,10 +3,8 @@
 // an RFC 9728 challenge, and requests with a valid keymaster access token reach
 // the MCP handler with the verified principal in their context.
 //
-// The package has no dependencies outside the standard library, so it can be
-// copied into a server that cannot import the keymaster module. Copies carry a
-// header naming the keymaster revision they came from; update them with
-// scripts/sync-resource.sh rather than by hand.
+// The package has no dependencies outside the standard library. Import it with
+// go get github.com/amxv/keymaster.
 package resource
 
 import (

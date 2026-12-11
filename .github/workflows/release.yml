@@ -1,0 +1,50 @@
+name: Release
+
+# A v* tag publishes the Worker verifier to npm as @amxv/keymaster and creates a
+# GitHub release. Go users install the CLI and import the resource package by
+# the same tag, straight from the module proxy.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.repository == 'amxv/keymaster'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Tag matches the npm package version
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./js/package.json').version")"
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME does not match js/package.json $version" >&2; exit 1; }
+      - name: Test and build
+        working-directory: js
+        run: |
+          bun install --frozen-lockfile
+          bun test
+          bun run build
+      - name: Publish @amxv/keymaster
+        working-directory: js
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public --ignore-scripts
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag

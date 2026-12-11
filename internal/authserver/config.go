@@ -1,7 +1,7 @@
 // Package authserver implements keymaster's single-owner OAuth 2.1
-// authorization server. It issues short-lived ES256 access tokens for an
-// explicit list of MCP resource servers and keeps all durable authorization
-// state in one Redis namespace.
+// authorization server. It issues short-lived ES256 access tokens for the MCP
+// resource servers the owner has approved and keeps all durable authorization
+// state, including that server list, in one Redis namespace.
 package authserver
 
 import (
@@ -39,17 +39,9 @@ const (
 
 	maxResources      = 64
 	maxResourceScopes = 8
-	// DefaultScope is the scope a resource gets when its entry lists none.
+	// DefaultScope is the scope a new resource gets when its client asks for none.
 	DefaultScope = "mcp"
 )
-
-// Resource is one protected MCP server. URL is its exact canonical resource
-// identifier (RFC 8707), which becomes the only audience of its access tokens.
-type Resource struct {
-	URL    string   `json:"resource"`
-	Name   string   `json:"name"`
-	Scopes []string `json:"scopes,omitempty"`
-}
 
 // Config binds a deployment to one explicitly trusted public HTTPS origin.
 // No origin is inferred from requests, proxy headers, or Vercel preview variables.
@@ -61,7 +53,6 @@ type Config struct {
 	SigningKeyID        string
 	VerificationKeysPEM map[string]string
 	BootstrapTokenHash  string
-	Resources           []Resource
 	// Clients are operator-predefined public clients, for assistants that ask
 	// for a client ID instead of using a metadata document or registration.
 	Clients []Client
@@ -78,10 +69,6 @@ func ConfigFromEnv() (Config, error) {
 		SigningKeyPEM:      os.Getenv("KEYMASTER_SIGNING_KEY_PEM"),
 		SigningKeyID:       os.Getenv("KEYMASTER_SIGNING_KEY_ID"),
 		BootstrapTokenHash: os.Getenv("KEYMASTER_BOOTSTRAP_TOKEN_HASH"),
-	}
-	value := os.Getenv("KEYMASTER_RESOURCES_JSON")
-	if len(value) > 65536 || strictJSON([]byte(value), &c.Resources) != nil {
-		return Config{}, errors.New("KEYMASTER_RESOURCES_JSON must be a JSON array of {resource, name, scopes}")
 	}
 	if value := os.Getenv("KEYMASTER_CLIENTS_JSON"); value != "" {
 		if len(value) > 32768 || strictJSON([]byte(value), &c.Clients) != nil {
@@ -128,27 +115,6 @@ func (c *Config) validate() error {
 			return errors.New("bootstrap token hash must be a lowercase SHA-256 digest")
 		}
 	}
-	if len(c.Resources) == 0 || len(c.Resources) > maxResources {
-		return fmt.Errorf("between 1 and %d protected resources are required", maxResources)
-	}
-	seenResource := map[string]bool{}
-	for i := range c.Resources {
-		r := &c.Resources[i]
-		if len(r.Scopes) == 0 {
-			r.Scopes = []string{DefaultScope}
-		}
-		if !validResourceURL(r.URL) || seenResource[r.URL] || !boundedText(r.Name, 128) || len(r.Scopes) > maxResourceScopes {
-			return fmt.Errorf("invalid or duplicate protected resource %q", r.URL)
-		}
-		seenResource[r.URL] = true
-		seenScope := map[string]bool{}
-		for _, scope := range r.Scopes {
-			if !validScopeName(scope) || seenScope[scope] {
-				return fmt.Errorf("invalid or duplicate scope for resource %q", r.URL)
-			}
-			seenScope[scope] = true
-		}
-	}
 	if len(c.Clients) > 16 {
 		return errors.New("at most 16 predefined OAuth clients are supported")
 	}
@@ -171,16 +137,6 @@ func (c *Config) validate() error {
 		}
 	}
 	return nil
-}
-
-// resource returns the configured protected resource with exactly this URL.
-func (c Config) resource(raw string) (Resource, bool) {
-	for _, r := range c.Resources {
-		if r.URL == raw {
-			return r, true
-		}
-	}
-	return Resource{}, false
 }
 
 // validResourceURL accepts an exact public HTTPS URL with a path, such as

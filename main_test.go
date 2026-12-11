@@ -25,7 +25,6 @@ func TestHealthzDoesNotListResources(t *testing.T) {
 		"KEYMASTER_OWNER_SUBJECT":    "owner",
 		"KEYMASTER_SIGNING_KEY_PEM":  string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})),
 		"KEYMASTER_SIGNING_KEY_ID":   "test-key",
-		"KEYMASTER_RESOURCES_JSON":   `[{"resource":"https://private-tools.example.com/mcp","name":"Private"}]`,
 		"KEYMASTER_REDIS_REST_URL":   "https://redis.example.com",
 		"KEYMASTER_REDIS_REST_TOKEN": "test-token-value",
 	} {

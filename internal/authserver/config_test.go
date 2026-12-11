@@ -23,7 +23,7 @@ func coreTestConfig(t *testing.T) Config {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Config{Issuer: Issuer, Resources: testResources(), OwnerSubject: "test-owner", SigningKeyID: "test-key", SigningKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), Clients: []Client{{ID: "test-client", Name: "Test Client", RedirectURIs: []string{"https://client.example.com/callback"}}}}
+	return Config{Issuer: Issuer, OwnerSubject: "test-owner", SigningKeyID: "test-key", SigningKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), Clients: []Client{{ID: "test-client", Name: "Test Client", RedirectURIs: []string{"https://client.example.com/callback"}}}}
 }
 
 func TestCoreConfigFailsClosed(t *testing.T) {
@@ -34,17 +34,6 @@ func TestCoreConfigFailsClosed(t *testing.T) {
 	}{
 		{"issuer path", func(c *Config) { c.Issuer = Issuer + "/oauth" }},
 		{"issuer http", func(c *Config) { c.Issuer = "http://api.keymaster.example.com" }},
-		{"no resources", func(c *Config) { c.Resources = nil }},
-		{"resource slash", func(c *Config) { c.Resources = []Resource{{URL: testResourceURL + "/", Name: "x"}} }},
-		{"resource root", func(c *Config) { c.Resources = []Resource{{URL: "https://mcp.example.com", Name: "x"}} }},
-		{"resource http", func(c *Config) { c.Resources = []Resource{{URL: "http://mcp.example.com/mcp", Name: "x"}} }},
-		{"resource query", func(c *Config) { c.Resources = []Resource{{URL: "https://mcp.example.com/mcp?key=1", Name: "x"}} }},
-		{"resource name missing", func(c *Config) { c.Resources = []Resource{{URL: testResourceURL}} }},
-		{"duplicate resource", func(c *Config) { c.Resources = append(testResources(), testResources()...) }},
-		{"invalid scope", func(c *Config) { c.Resources = []Resource{{URL: testResourceURL, Name: "x", Scopes: []string{"a b"}}} }},
-		{"duplicate scope", func(c *Config) {
-			c.Resources = []Resource{{URL: testResourceURL, Name: "x", Scopes: []string{"mcp", "mcp"}}}
-		}},
 		{"owner missing", func(c *Config) { c.OwnerSubject = "" }},
 		{"multiowner", func(c *Config) { c.OwnerSubject = "owner-a,owner-b" }},
 		{"owner controls", func(c *Config) { c.OwnerSubject = "a\nb" }},
@@ -67,7 +56,6 @@ func TestCoreConfigFailsClosed(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			c := base
-			c.Resources = testResources()
 			test.change(&c)
 			if _, err := New(c, newCoreMemoryStore()); err == nil {
 				t.Fatal("unsafe configuration accepted")
@@ -86,26 +74,19 @@ func TestCoreConfigFailsClosed(t *testing.T) {
 	if _, err := New(noClients, newCoreMemoryStore()); err != nil {
 		t.Fatal("pinned identities alone rejected", err)
 	}
-	defaulted := base
-	defaulted.Resources = []Resource{{URL: testResourceURL, Name: "Default"}}
-	s, err := New(defaulted, newCoreMemoryStore())
-	if err != nil || len(s.config.Resources[0].Scopes) != 1 || s.config.Resources[0].Scopes[0] != DefaultScope {
-		t.Fatal("resource without scopes did not default to mcp", err)
-	}
 }
 
 func TestCoreConfigFromEnv(t *testing.T) {
 	c := coreTestConfig(t)
-	resources, _ := json.Marshal(c.Resources)
 	for name, value := range map[string]string{
 		"KEYMASTER_ISSUER": Issuer, "KEYMASTER_OWNER_SUBJECT": c.OwnerSubject, "KEYMASTER_SIGNING_KEY_PEM": c.SigningKeyPEM, "KEYMASTER_SIGNING_KEY_ID": c.SigningKeyID,
-		"KEYMASTER_RESOURCES_JSON": string(resources), "KEYMASTER_CLIENTS_JSON": "", "KEYMASTER_VERIFICATION_KEYS_JSON": "", "KEYMASTER_BOOTSTRAP_TOKEN_HASH": "",
+		"KEYMASTER_CLIENTS_JSON": "", "KEYMASTER_VERIFICATION_KEYS_JSON": "", "KEYMASTER_BOOTSTRAP_TOKEN_HASH": "",
 		"KEYMASTER_DCR_REDIRECT_HOSTS": " grok.com , ",
 	} {
 		t.Setenv(name, value)
 	}
 	got, err := ConfigFromEnv()
-	if err != nil || len(got.Resources) != 1 || got.Resources[0].URL != testResourceURL || len(got.DCRRedirectHosts) != 1 || got.DCRRedirectHosts[0] != "grok.com" {
+	if err != nil || len(got.DCRRedirectHosts) != 1 || got.DCRRedirectHosts[0] != "grok.com" {
 		t.Fatalf("valid config: %v %+v", err, got)
 	}
 	raw, _ := json.Marshal(c.Clients)
@@ -116,15 +97,6 @@ func TestCoreConfigFromEnv(t *testing.T) {
 	t.Setenv("KEYMASTER_CLIENTS_JSON", `[{"client_id":"one","client_id":"two"}]`)
 	if _, err := ConfigFromEnv(); err == nil {
 		t.Fatal("ambiguous clients JSON accepted")
-	}
-	t.Setenv("KEYMASTER_CLIENTS_JSON", "")
-	t.Setenv("KEYMASTER_RESOURCES_JSON", "")
-	if _, err := ConfigFromEnv(); err == nil {
-		t.Fatal("missing resources accepted")
-	}
-	t.Setenv("KEYMASTER_RESOURCES_JSON", `[{"resource":"https://mcp.example.com/mcp","name":"a","resource":"https://evil.example.com/mcp"}]`)
-	if _, err := ConfigFromEnv(); err == nil {
-		t.Fatal("ambiguous resources JSON accepted")
 	}
 }
 

@@ -35,10 +35,12 @@ type browserMemoryStore struct {
 	failed   bool
 	limited  bool
 	grants   map[string]Grant
+	// resources is the approved-server registry, seeded with testResources.
+	resources *memoryResources
 }
 
 func newBrowserMemoryStore() *browserMemoryStore {
-	return &browserMemoryStore{values: map[string][]byte{}, grants: map[string]Grant{}}
+	return &browserMemoryStore{values: map[string][]byte{}, grants: map[string]Grant{}, resources: newMemoryResources()}
 }
 func (s *browserMemoryStore) Put(_ context.Context, bucket, id string, data []byte, _ time.Duration) error {
 	s.mu.Lock()
@@ -577,10 +579,14 @@ func (s *browserMemoryStore) CreateRefresh(ctx context.Context, token string, re
 
 func (h *browserHarness) authorize(scopes string) (string, string) {
 	h.t.Helper()
+	return h.authorizeAt(testResourceURL, scopes)
+}
+func (h *browserHarness) authorizeAt(resource, scopes string) (string, string) {
+	h.t.Helper()
 	verifier, _ := browserRandom()
 	digest := sha256.Sum256([]byte(verifier))
 	c := h.browser.server.config.Clients[0]
-	params := url.Values{"client_id": {c.ID}, "redirect_uri": {c.RedirectURIs[0]}, "response_type": {"code"}, "resource": {testResourceURL}, "state": {"opaque-client-state"}, "scope": {scopes}, "code_challenge": {b64(digest[:])}, "code_challenge_method": {"S256"}}
+	params := url.Values{"client_id": {c.ID}, "redirect_uri": {c.RedirectURIs[0]}, "response_type": {"code"}, "resource": {resource}, "state": {"opaque-client-state"}, "scope": {scopes}, "code_challenge": {b64(digest[:])}, "code_challenge_method": {"S256"}}
 	response := h.get("/oauth/authorize?" + params.Encode())
 	if response.Code != http.StatusOK && response.Code != http.StatusSeeOther {
 		h.t.Fatalf("authorize: %d %s", response.Code, response.Body)

@@ -60,14 +60,9 @@ func (s *Server) JWKS() []byte { return append([]byte(nil), s.keys.jwks...) }
 var tokenAuthMethods = []string{"none", "client_secret_basic", "client_secret_post"}
 
 func (s *Server) metadata() map[string]any {
-	var scopes []string
-	for _, r := range s.config.Resources {
-		for _, scope := range r.Scopes {
-			if !contains(scopes, scope) {
-				scopes = append(scopes, scope)
-			}
-		}
-	}
+	// Servers are approved at runtime, so only the default scope is advertised;
+	// clients take a server's scopes from its protected resource metadata.
+	scopes := []string{DefaultScope}
 	return map[string]any{
 		"issuer": s.config.Issuer, "authorization_endpoint": s.config.Issuer + "/oauth/authorize", "token_endpoint": s.config.Issuer + "/oauth/token", "jwks_uri": s.config.Issuer + JWKSPath,
 		"registration_endpoint": s.config.Issuer + RegisterPath, "revocation_endpoint": s.config.Issuer + RevokePath,
@@ -150,14 +145,17 @@ func (c Config) MatchRequest(r *http.Request) bool {
 // AuthorizationRequest contains only validated data. Browser consent stores this
 // server-side, bound to its owner session; posted hidden fields are never trusted.
 type AuthorizationRequest struct {
-	ClientID     string   `json:"client_id"`
-	ClientName   string   `json:"client_name"`
-	RedirectURI  string   `json:"redirect_uri"`
-	Resource     string   `json:"resource"`
-	ResourceName string   `json:"resource_name"`
-	State        string   `json:"state"`
-	Challenge    string   `json:"challenge"`
-	Scopes       []string `json:"scopes"`
+	ClientID     string `json:"client_id"`
+	ClientName   string `json:"client_name"`
+	RedirectURI  string `json:"redirect_uri"`
+	Resource     string `json:"resource"`
+	ResourceName string `json:"resource_name"`
+	// NewResource marks a server keymaster has not seen: approving the request
+	// also adds the server.
+	NewResource bool     `json:"new_resource,omitempty"`
+	State       string   `json:"state"`
+	Challenge   string   `json:"challenge"`
+	Scopes      []string `json:"scopes"`
 }
 
 type AuthorizationCode struct {
@@ -200,9 +198,22 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 		fail("unsupported_response_type")
 		return
 	}
-	resource, ok := s.config.resource(a.Resource)
-	if !ok {
+	if !validResourceURL(a.Resource) {
 		fail("invalid_target")
+		return
+	}
+	resource, err := s.resource(r.Context(), a.Resource)
+	if errors.Is(err, ErrNotFound) {
+		// A server keymaster has not seen yet. The consent page says so, and
+		// only the owner's approval adds it.
+		resource, err = newResource(a.Resource, params.Get("scope"), s.now())
+		if err != nil {
+			fail("invalid_scope")
+			return
+		}
+		a.NewResource = true
+	} else if err != nil {
+		fail("temporarily_unavailable")
 		return
 	}
 	if params.Get("code_challenge_method") != "S256" || !validOpaque(a.Challenge) {
@@ -228,11 +239,23 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	s.browser.BeginAuthorization(w, r, a)
 }
 
+// requestResource is the server an authorization request names: the
+// registered one, or for a new server, the one approving the request adds.
+func (s *Server) requestResource(ctx context.Context, a AuthorizationRequest) (Resource, bool, error) {
+	r, err := s.resource(ctx, a.Resource)
+	if errors.Is(err, ErrNotFound) && a.NewResource {
+		r, err = newResource(a.Resource, strings.Join(a.Scopes, " "), s.now())
+		return r, true, err
+	}
+	return r, false, err
+}
+
 // ApproveAuthorization may only be called by the CSRF-protected browser flow
-// after a live owner session approves these precise scopes.
+// after a live owner session approves these precise scopes. Approving a
+// request for a new server adds that server.
 func (s *Server) ApproveAuthorization(ctx context.Context, a AuthorizationRequest, subject string, approvedScopes []string) (string, error) {
-	resource, ok := s.config.resource(a.Resource)
-	if subject != s.config.OwnerSubject || !ok || !boundedText(a.State, 1024) || !validOpaque(a.Challenge) {
+	resource, isNew, err := s.requestResource(ctx, a)
+	if subject != s.config.OwnerSubject || err != nil || !boundedText(a.State, 1024) || !validOpaque(a.Challenge) {
 		return "", errors.New("invalid owner authorization")
 	}
 	client, err := s.resolveClient(ctx, a.ClientID)
@@ -246,6 +269,18 @@ func (s *Server) ApproveAuthorization(ctx context.Context, a AuthorizationReques
 	approved, err := canonicalScopes(resource, approvedScopes)
 	if err != nil || !scopeSubset(approved, wanted) {
 		return "", errors.New("unapproved scopes")
+	}
+	if isNew {
+		err = s.store.AddResource(ctx, resource)
+		if errors.Is(err, ErrConflict) {
+			// Added by a concurrent approval: use the stored server.
+			if resource, err = s.resource(ctx, a.Resource); err == nil {
+				_, err = canonicalScopes(resource, approved)
+			}
+		}
+		if err != nil {
+			return "", err
+		}
 	}
 	grantID, err := opaqueToken()
 	if err != nil {
@@ -311,9 +346,13 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	resource, ok := s.config.resource(params.Get("resource"))
-	if !ok {
+	resource, err := s.resource(r.Context(), params.Get("resource"))
+	if errors.Is(err, ErrNotFound) {
 		oauthError(w, http.StatusBadRequest, "invalid_target")
+		return
+	}
+	if err != nil {
+		tokenStateError(w, err)
 		return
 	}
 	switch params.Get("grant_type") {
@@ -443,7 +482,7 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request, p url.Valu
 		oauthError(w, http.StatusBadRequest, "invalid_grant")
 		return
 	}
-	access, err := s.signAccess(grant, code.Scopes)
+	access, err := s.signAccess(grant, resource, code.Scopes)
 	if err != nil {
 		oauthError(w, http.StatusServiceUnavailable, "temporarily_unavailable")
 		return
@@ -517,7 +556,7 @@ func (s *Server) exchangeRefresh(w http.ResponseWriter, r *http.Request, p url.V
 		oauthError(w, http.StatusBadRequest, "invalid_grant")
 		return
 	}
-	access, err := s.signAccess(grant, scopes)
+	access, err := s.signAccess(grant, resource, scopes)
 	if err != nil {
 		oauthError(w, http.StatusServiceUnavailable, "temporarily_unavailable")
 		return

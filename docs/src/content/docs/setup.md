@@ -50,21 +50,11 @@ Set these as Production environment variables. Mark the key and Redis token as s
 | `KEYMASTER_SIGNING_KEY_PEM` | Contents of `signing-key.pem` |
 | `KEYMASTER_SIGNING_KEY_ID` | The key ID printed by `keygen` |
 | `KEYMASTER_BOOTSTRAP_TOKEN_HASH` | The hash printed by `bootstrap-token` |
-| `KEYMASTER_RESOURCES_JSON` | The servers keymaster protects (below) |
 | `KEYMASTER_REDIS_REST_URL`, `KEYMASTER_REDIS_REST_TOKEN` | Upstash REST credentials |
 
 Optional: `KEYMASTER_DCR_REDIRECT_HOSTS` (comma-separated extra callback hosts for dynamic registration), `KEYMASTER_CLIENTS_JSON` (predefined public clients), `KEYMASTER_VERIFICATION_KEYS_JSON` (retiring public keys during [rotation](/docs/security#signing-key-rotation)).
 
-`KEYMASTER_RESOURCES_JSON` is an array with one entry per server:
-
-```json
-[
-  {"resource": "https://mcp.example.com/mcp", "name": "Example tools"},
-  {"resource": "https://files.example.com/mcp", "name": "Files", "scopes": ["mcp"]}
-]
-```
-
-`resource` must be the exact URL you paste into the assistant. `scopes` defaults to `["mcp"]`.
+There is no server list to configure. A server is added the first time you approve an assistant for it.
 
 ## 4. Connect CI and deploy
 
@@ -76,7 +66,7 @@ gh variable set VERCEL_ORG_ID --body <orgId>
 gh variable set VERCEL_API_PROJECT_ID --body <projectId>
 ```
 
-Push to `main`, or run the **CI** workflow by hand with **redeploy_api** checked. CI runs the Go tests, `go vet` and `govulncheck`, and deploys only if they pass. Later pushes deploy when Go sources or `vercel.json` change. Then:
+Push to `main`, or run the **CI** workflow by hand with **redeploy_api** checked. CI runs the Go tests, `go vet` and `govulncheck`, and deploys only if they pass. Later pushes deploy when Go sources or `vercel.json` change. Adding an MCP server never needs a redeploy. Then:
 
 ```bash
 curl -s https://api.keymaster.example.com/healthz

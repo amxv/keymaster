@@ -40,6 +40,10 @@ type Store interface {
 	GetRefresh(context.Context, string) (Refresh, error)
 	CreateClient(context.Context, Client, time.Time, time.Time) error
 	GetClient(context.Context, string) (Client, error)
+	AddResource(context.Context, Resource) error
+	GetResource(context.Context, string) (Resource, error)
+	ListResources(context.Context) ([]Resource, error)
+	RemoveResource(context.Context, string) error
 }
 
 type Grant struct {

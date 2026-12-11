@@ -32,13 +32,9 @@ func recoverOwner(args []string) error {
 	if *compromised {
 		scope = authserver.ResetCompromised
 	}
-	redis, err := redisrest.New(os.Getenv("KEYMASTER_REDIS_REST_URL"), os.Getenv("KEYMASTER_REDIS_REST_TOKEN"))
+	store, err := storeFromEnv()
 	if err != nil {
-		return errors.New("set KEYMASTER_REDIS_REST_URL and KEYMASTER_REDIS_REST_TOKEN to the deployment's Upstash REST credentials")
-	}
-	store, err := authserver.NewRedisStore(redis, os.Getenv("KEYMASTER_OWNER_SUBJECT"))
-	if err != nil {
-		return errors.New("set KEYMASTER_OWNER_SUBJECT to the deployment's owner subject")
+		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -62,4 +58,18 @@ func recoverOwner(args []string) error {
 		fmt.Println("Access tokens already issued stay valid for up to an hour: rotate the signing key now (keymaster keygen) and redeploy keymaster and every protected server.")
 	}
 	return nil
+}
+
+// storeFromEnv opens the deployment's Redis state with the same variables the
+// server reads.
+func storeFromEnv() (*authserver.RedisStore, error) {
+	redis, err := redisrest.New(os.Getenv("KEYMASTER_REDIS_REST_URL"), os.Getenv("KEYMASTER_REDIS_REST_TOKEN"))
+	if err != nil {
+		return nil, errors.New("set KEYMASTER_REDIS_REST_URL and KEYMASTER_REDIS_REST_TOKEN to the deployment's Upstash REST credentials")
+	}
+	store, err := authserver.NewRedisStore(redis, os.Getenv("KEYMASTER_OWNER_SUBJECT"))
+	if err != nil {
+		return nil, errors.New("set KEYMASTER_OWNER_SUBJECT to the deployment's owner subject")
+	}
+	return store, nil
 }

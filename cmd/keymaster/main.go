@@ -33,12 +33,17 @@ Usage:
                                          reset owner state in Redis so a new
                                          bootstrap token can enroll a passkey;
                                          counts only, until --yes
+  keymaster resources list | add URL NAME | remove URL
+                                         list, pre-approve or remove servers
+                                         (servers are normally added by
+                                         approving their first connection)
   keymaster doctor MCP_URL [--issuer URL]
                                          check that an MCP server challenges with
                                          keymaster discovery and that the issuer's
                                          metadata suits ChatGPT, Claude and Gemini
 
-Secrets are written to files, never printed.
+Secrets are written to files, never printed. recover and resources read
+KEYMASTER_REDIS_REST_URL, KEYMASTER_REDIS_REST_TOKEN and KEYMASTER_OWNER_SUBJECT.
 `
 
 func main() {
@@ -54,6 +59,8 @@ func main() {
 		err = bootstrapToken(os.Args[2:])
 	case "recover":
 		err = recoverOwner(os.Args[2:])
+	case "resources":
+		err = resources(os.Args[2:])
 	case "doctor":
 		err = doctor(os.Args[2:])
 	case "-h", "--help", "help":

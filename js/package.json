@@ -1,0 +1,40 @@
+{
+  "name": "@amxv/keymaster",
+  "version": "0.1.0",
+  "description": "Verify keymaster OAuth access tokens in Cloudflare Workers and other WebCrypto runtimes: RFC 9728 discovery, 401 challenges and offline ES256 checks for MCP servers.",
+  "keywords": [
+    "mcp",
+    "oauth",
+    "cloudflare-workers",
+    "keymaster",
+    "jwt",
+    "rfc9728"
+  ],
+  "license": "Apache-2.0",
+  "homepage": "https://keymaster.ashray.xyz/docs/protect-a-server",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/amxv/keymaster.git",
+    "directory": "js"
+  },
+  "bugs": "https://github.com/amxv/keymaster/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/keymaster-resource.d.ts",
+      "import": "./dist/keymaster-resource.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test": "bun test",
+    "prepublishOnly": "bun run build && bun test"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

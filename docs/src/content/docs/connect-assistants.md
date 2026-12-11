@@ -6,7 +6,7 @@ category: Start
 summary: Per-assistant steps and how each one identifies itself.
 ---
 
-In every assistant, use the server's plain URL (no key) and OAuth. You approve each assistant once per server on keymaster's consent page, which names the assistant, its callback and the server.
+In every assistant, use the server's plain URL (no key) and OAuth. You approve each assistant once per server on keymaster's consent page, which names the assistant, its callback and the server. The first connection to a server keymaster has not seen is marked **New server**: approving it also adds the server.
 
 | Assistant | How it identifies itself | Callback |
 | --- | --- | --- |

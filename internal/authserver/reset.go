@@ -16,7 +16,8 @@ const (
 	// assistants keep working.
 	ResetLostPasskeys ResetScope = iota + 1
 	// ResetCompromised also removes every grant, refresh token, authorization
-	// code and registered client, so every assistant must connect again.
+	// code, registered client and approved server, so every assistant must
+	// connect again and every server is approved again on first use.
 	ResetCompromised
 )
 
@@ -31,7 +32,7 @@ type ResetCount struct {
 // session keys are being removed.
 var (
 	resetLost = []string{"owner", "bootstrap-disabled", "session:*", "challenge:*", "consent:*"}
-	resetAll  = append(append([]string(nil), resetLost...), "code:*", "grants", "refresh:*", "family:*", "clients")
+	resetAll  = append(append([]string(nil), resetLost...), "code:*", "grants", "refresh:*", "family:*", "clients", "resources")
 )
 
 const (

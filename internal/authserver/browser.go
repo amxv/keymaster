@@ -39,8 +39,9 @@ type browserPage struct {
 
 // serverView is one protected resource and the owner's grants for it.
 type serverView struct {
-	Name, URL string
-	Grants    []Grant
+	Name, URL  string
+	Registered bool
+	Grants     []Grant
 }
 
 func NewBrowser(server *Server) (*Browser, error) {
@@ -296,11 +297,15 @@ func (b *Browser) consent(w http.ResponseWriter, r *http.Request) {
 	}
 	approved := r.PostForm["scope"]
 	if decision == "approve" {
-		resource, ok := b.server.config.resource(pending.Request.Resource)
-		if ok {
+		resource, _, err := b.server.requestResource(r.Context(), pending.Request)
+		if errors.Is(err, ErrUnavailable) {
+			browserError(w, 503, "Authentication state unavailable.")
+			return
+		}
+		if err == nil {
 			approved, err = canonicalScopes(resource, approved)
 		}
-		if !ok || err != nil || !scopeSubset(approved, pending.Request.Scopes) {
+		if err != nil || !scopeSubset(approved, pending.Request.Scopes) {
 			browserError(w, 400, "Select at least one requested permission, or deny access.")
 			return
 		}
@@ -336,11 +341,20 @@ func (b *Browser) grants(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
-		if r.ParseForm() != nil || len(r.PostForm["csrf"]) != 1 || len(r.PostForm["grant"]) != 1 {
+		if r.ParseForm() != nil || len(r.PostForm["csrf"]) != 1 || len(r.PostForm["grant"])+len(r.PostForm["server"]) != 1 {
 			browserError(w, 400, "Invalid revocation request.")
 			return
 		}
 		if !b.csrf(w, r, session, r.PostForm.Get("csrf")) {
+			return
+		}
+		if r.PostForm.Has("server") {
+			err := b.server.RemoveResource(r.Context(), r.PostForm.Get("server"))
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				browserError(w, 503, "Unable to remove server.")
+				return
+			}
+			http.Redirect(w, r, "/oauth/grants", http.StatusSeeOther)
 			return
 		}
 		grant, err := b.server.store.GetGrant(r.Context(), r.PostForm.Get("grant"))
@@ -369,14 +383,19 @@ func (b *Browser) grants(w http.ResponseWriter, r *http.Request) {
 		browserError(w, 503, "Authentication state unavailable.")
 		return
 	}
+	resources, err := b.server.store.ListResources(r.Context())
+	if err != nil {
+		browserError(w, 503, "Unable to load servers.")
+		return
+	}
 	sort.Slice(grants, func(i, j int) bool { return grants[i].CreatedUnix > grants[j].CreatedUnix })
-	// Every configured server is listed, in configuration order, followed by
-	// any server a grant still names after it was removed from configuration.
-	servers := make([]serverView, 0, len(b.server.config.Resources))
+	// Every approved server is listed in the order it was added, followed by
+	// any server a grant still names after the server was removed.
+	servers := make([]serverView, 0, len(resources))
 	index := map[string]int{}
-	for _, resource := range b.server.config.Resources {
+	for _, resource := range resources {
 		index[resource.URL] = len(servers)
-		servers = append(servers, serverView{Name: resource.Name, URL: resource.URL})
+		servers = append(servers, serverView{Name: resource.Name, URL: resource.URL, Registered: true})
 	}
 	for _, grant := range grants {
 		if grant.Subject != session.Subject {

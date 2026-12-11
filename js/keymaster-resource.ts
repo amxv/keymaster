@@ -4,8 +4,7 @@
 // ES256 at+jwt from the configured issuer, for exactly this resource and owner,
 // with a lifetime of at most one hour and every required scope, is accepted.
 //
-// Copy this file into a Worker unchanged; update copies with
-// scripts/sync-resource.sh rather than by hand.
+// Published as the npm package @amxv/keymaster.
 
 export const METADATA_PATH = "/.well-known/oauth-protected-resource";
 const MAX_LIFETIME_SECONDS = 3600;
@@ -43,7 +42,7 @@ type Result = { ok: true; principal: Principal } | { ok: false; status: 401 | 40
 
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-function b64url(value: string): Uint8Array {
+function b64url(value: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9_-]*$/.test(value)) throw new Error("invalid base64url");
   const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (value.length % 4)) % 4);
   const raw = atob(padded);

@@ -11,7 +11,7 @@ const steps = [
 
 const holders = [
   { name: "keymaster", holds: "The signing key, your passkeys, and every grant. One small Go service on Vercel with Upstash Redis." },
-  { name: "Your MCP servers", holds: "Three public settings and a drop-in verifier for Go or Cloudflare Workers. Nothing secret." },
+  { name: "Your MCP servers", holds: "Three public settings and a verifier package for Go or Cloudflare Workers. Nothing secret, and nothing to register." },
   { name: "Assistants", holds: "A refresh token for each server you approved. Revoke any of them from one page." },
 ];
 
@@ -89,7 +89,7 @@ const clients = ["ChatGPT", "Claude", "Claude Code", "Codex", "Gemini", "Meta Mu
         <h2>Protect a server</h2>
         <p class="k-aside">
           Wrap your MCP handler. Discovery metadata, the 401 challenge and token checks are handled for you.
-          A Worker version ships alongside.
+          For Cloudflare Workers, <code>npm install @amxv/keymaster</code>.
         </p>
         <a class="k-more" href="/docs/protect-a-server">Protect a server &rarr;</a>
       </div>
@@ -107,7 +107,7 @@ const clients = ["ChatGPT", "Claude", "Claude Code", "Codex", "Gemini", "Meta Mu
 
     <section class="k-close">
       <p>
-        <b>Single owner, by design.</b> keymaster issues tokens to one person for an explicit list of servers.
+        <b>Single owner, by design.</b> keymaster issues tokens to one person, for servers that person approved.
         It is not a multi-user identity provider.
       </p>
       <div class="k-actions">

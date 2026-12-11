@@ -46,9 +46,10 @@
 {{end}}
 
 {{if eq .Page "consent"}}
-      <p class="eyebrow">Connection request</p>
+      <p class="eyebrow">{{if .Request.NewResource}}New server{{else}}Connection request{{end}}</p>
       <h1>Allow {{.Request.ClientName}} to use {{.Request.ResourceName}}?</h1>
       <p class="lede">{{.Request.ClientName}} will be able to call {{.Request.ResourceName}} for you. Access renews for up to 30 days and you can revoke it at any time.</p>
+      {{if .Request.NewResource}}<p class="callout">keymaster has not seen this server before. Approving also adds it to your servers. Check that the address below is one you run.</p>{{end}}
       <dl class="facts">
         <div><dt>Application</dt><dd>{{.Request.ClientName}}<span class="mono">{{.Request.ClientID}}</span></dd></div>
         <div><dt>Server</dt><dd>{{.Request.ResourceName}}<span class="mono">{{.Request.Resource}}</span></dd></div>
@@ -74,10 +75,10 @@
 {{if eq .Page "grants"}}
       <p class="eyebrow">Owner</p>
       <h1>Connections.</h1>
-      <p class="lede">Assistants you have approved, by server. Revoking one stops its refresh at once; a token it already holds expires within an hour.</p>
+      <p class="lede">Assistants you have approved, by server. Revoking one stops its refresh at once; a token it already holds expires within an hour. Removing a server revokes every assistant on it; it is added again the next time you approve one.</p>
       {{range .Servers}}
       <section class="group">
-        <header class="group-head"><h2>{{.Name}}</h2><span class="mono">{{.URL}}</span></header>
+        <header class="group-head"><h2>{{.Name}}</h2><span class="mono">{{.URL}}</span>{{if .Registered}}<form action="/oauth/grants" method="post"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="server" value="{{.URL}}"><button class="text-button danger">Remove server</button></form>{{end}}</header>
         {{range .Grants}}
         <div class="row">
           <div class="row-main">

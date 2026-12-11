@@ -132,6 +132,9 @@ func TestMultiplePublicClientsHaveIndependentGrants(t *testing.T) {
 	t.Run("memory", func(t *testing.T) { testMultiplePublicClients(t, &multiClientMemoryStore{newCoreMemoryStore()}) })
 	t.Run("redis", func(t *testing.T) {
 		store, _, _ := oauthRedisFixture(t)
+		if err := store.AddResource(context.Background(), testResources()[0]); err != nil {
+			t.Fatal(err)
+		}
 		testMultiplePublicClients(t, store)
 	})
 }

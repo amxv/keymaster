@@ -110,10 +110,9 @@ type accessClaims struct {
 	TokenUse string `json:"token_use"`
 }
 
-func (s *Server) signAccess(grant Grant, scopes []string) (string, error) {
+func (s *Server) signAccess(grant Grant, resource Resource, scopes []string) (string, error) {
 	now := s.now()
-	resource, ok := s.config.resource(grant.Resource)
-	if grant.Subject != s.config.OwnerSubject || !ok || grant.ExpiresUnix <= now.Unix() || !scopeSubset(scopes, grant.Scopes) {
+	if grant.Subject != s.config.OwnerSubject || grant.Resource != resource.URL || grant.ExpiresUnix <= now.Unix() || !scopeSubset(scopes, grant.Scopes) {
 		return "", errors.New("invalid grant")
 	}
 	if _, err := canonicalScopes(resource, scopes); err != nil {
@@ -154,9 +153,10 @@ func (s *Server) GrantActive(ctx context.Context, grantID, clientID, subject str
 	if err != nil {
 		return err
 	}
-	resource, ok := s.config.resource(grant.Resource)
-	if !ok {
-		return ErrNotFound
+	// A server removed during an exchange never yields tokens either.
+	resource, err := s.resource(ctx, grant.Resource)
+	if err != nil {
+		return err
 	}
 	if _, err := canonicalScopes(resource, scopes); err != nil {
 		return ErrNotFound

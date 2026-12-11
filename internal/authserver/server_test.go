@@ -28,10 +28,12 @@ type coreMemoryStore struct {
 	refresh map[string]Refresh
 	spent   map[string]time.Time
 	fail    bool
+	// resources is the approved-server registry, seeded with testResources.
+	resources *memoryResources
 }
 
 func newCoreMemoryStore() *coreMemoryStore {
-	return &coreMemoryStore{state: map[string][]byte{}, grants: map[string]Grant{}, refresh: map[string]Refresh{}, spent: map[string]time.Time{}}
+	return &coreMemoryStore{state: map[string][]byte{}, grants: map[string]Grant{}, refresh: map[string]Refresh{}, spent: map[string]time.Time{}, resources: newMemoryResources()}
 }
 func (m *coreMemoryStore) Put(_ context.Context, bucket, id string, value []byte, _ time.Duration) error {
 	m.mu.Lock()
@@ -511,8 +513,10 @@ func TestCoreFailClosedAndCanonicalRequest(t *testing.T) {
 func TestCoreIssuedAccessIsAcceptedOnlyByItsResource(t *testing.T) {
 	config := coreTestConfig(t)
 	other := "https://other.example.com/mcp"
-	config.Resources = append(config.Resources, Resource{URL: other, Name: "Other", Scopes: []string{"mcp"}})
 	m := newCoreMemoryStore()
+	if err := m.AddResource(context.Background(), Resource{URL: other, Name: "Other", Scopes: []string{"mcp"}, CreatedUnix: 2}); err != nil {
+		t.Fatal(err)
+	}
 	s, err := New(config, m)
 	if err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -224,20 +225,30 @@ func TestPublicClientRevokesWithAccessTokenAndCannotPresentSecret(t *testing.T) 
 	}
 }
 
-func TestAuthorizationRequiresAConfiguredResource(t *testing.T) {
+func TestAuthorizationRequiresAnExactResourceURL(t *testing.T) {
 	s, _ := coreServer(t)
 	a, _ := coreAuthorization(s)
-	for _, resource := range []string{"https://evil.example.com/mcp", testResourceURL + "/", ""} {
+	authorize := func(resource string) *httptest.ResponseRecorder {
 		p := url.Values{"client_id": {a.ClientID}, "redirect_uri": {a.RedirectURI}, "response_type": {"code"}, "resource": {resource}, "state": {"s"}, "code_challenge": {a.Challenge}, "code_challenge_method": {"S256"}}
 		w := httptest.NewRecorder()
 		s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, Issuer+"/oauth/authorize?"+p.Encode(), nil))
+		return w
+	}
+	for _, resource := range []string{testResourceURL + "/", "", "http://mcp.example.com/mcp", "https://mcp.example.com", "https://mcp.example.com/mcp?key=1", "https://MCP.example.com/mcp", "https://127.0.0.1/mcp", "https://mcp.example.com:8443/mcp"} {
+		w := authorize(resource)
 		location, _ := url.Parse(w.Header().Get("Location"))
 		if w.Code != http.StatusSeeOther || location.Query().Get("error") != "invalid_target" {
-			t.Fatal("unconfigured resource accepted", resource, w.Code, w.Header())
+			t.Fatal("malformed resource accepted", resource, w.Code, w.Header())
 		}
 	}
+	// A well-formed server keymaster has not seen goes to the owner instead:
+	// see TestBrowserApprovingANewServerAddsIt.
+	// Approval adds a server only for a request authorize marked as new.
 	a.Resource = "https://evil.example.com/mcp"
 	if _, err := s.ApproveAuthorization(context.Background(), a, s.config.OwnerSubject, a.Scopes); err == nil {
-		t.Fatal("approval for an unconfigured resource succeeded")
+		t.Fatal("approval added a server the authorization request did not mark as new")
+	}
+	if _, err := s.store.GetResource(context.Background(), a.Resource); !errors.Is(err, ErrNotFound) {
+		t.Fatal("unapproved server registered", err)
 	}
 }

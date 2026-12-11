@@ -16,6 +16,10 @@ A key in a URL is a permanent bearer credential that ends up in logs, browser hi
 - **Protected servers** hold no secrets for keymaster. They trust tokens signed by the issuer's published keys for their own URL and the configured owner.
 - **Assistants** hold refresh tokens. Revoke a grant from **Connected clients** to cut an assistant off.
 
+## Approving new servers
+
+keymaster has no server list to configure. When an assistant asks for a server URL keymaster has not seen, the consent page marks it **New server** and shows the exact URL; approving adds it, denying adds nothing. Nothing is added without a passkey sign-in, and a token for one server is never accepted by another, so approving an unfamiliar URL can only hand that URL's own server a token for itself. Still, approve only addresses you run. **Connections** lists every approved server; removing one revokes every assistant on it.
+
 ## Revocation
 
 Revoking a grant (from the grants page or through `/oauth/revoke`) deletes it at once: its refresh token stops working and no new access token is issued. Servers verify access tokens offline, so a token issued before revocation keeps working until it expires, at most one hour later. To cut off every token immediately, replace the signing key and redeploy the protected servers, as described for a compromised key below.
