@@ -6,7 +6,9 @@ category: Reference
 summary: What changed in each version.
 ---
 
-## 0.2.0 (Unreleased)
+## 0.2.0 (2026-12-11)
+
+Published as [v0.2.0](https://github.com/amxv/keymaster/releases/tag/v0.2.0) ([`3c4be03`](https://github.com/amxv/keymaster/commit/3c4be03)) with [`@amxv/keymaster@0.2.0`](https://www.npmjs.com/package/@amxv/keymaster). See [Protect a server](/docs/protect-a-server).
 
 - `KEYMASTER_ISSUER` is renamed `KEYMASTER_URL`, on keymaster and on every protected server.
 - `KEYMASTER_OWNER_SUBJECT` is gone. keymaster has one owner, so every token's subject is the fixed value `owner` (`resource.Owner` in Go, `OWNER` in `@amxv/keymaster`). The Go `resource.Config.OwnerSubject` field and the npm `ownerSubject` option are removed.
