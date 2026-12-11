@@ -15,7 +15,7 @@ import (
 )
 
 // Version is the deployed keymaster version.
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 func newHandler() http.Handler {
 	mux := http.NewServeMux()
